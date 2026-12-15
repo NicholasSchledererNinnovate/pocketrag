@@ -175,7 +175,9 @@ addEdge('answer>client', RETURN, 'ret', 'app');
 
 const nodeEl = {};
 Object.entries(NODES).forEach(([id, n], i) => {
-  const g = el('g', {class: 'node ' + n.cls, style: `--i:${i}`, transform: `translate(${n.x - W/2},${n.y - H/2})`}, $('nodes'));
+  // Position lives on the outer group; the entrance animates the inner one (CSS transform would override it).
+  const pos = el('g', {transform: `translate(${n.x - W/2},${n.y - H/2})`}, $('nodes'));
+  const g = el('g', {class: 'node ' + n.cls, style: `--i:${i}`}, pos);
   el('rect', {width: W, height: H, rx: 12}, g);
   el('circle', {class: 'pip', cx: 16, cy: H/2, r: 3}, g);
   const t = el('text', {class: 'title', x: 28, y: 25}, g); t.textContent = n.title;
@@ -266,7 +268,7 @@ async function health(){
   try {
     const [i, r] = await Promise.all([fetch('/info').then(x => x.json()), fetch('/ready')]);
     $('dot').className = 'dot live ' + (r.ok ? 'ok' : 'bad');
-    $('status').textContent = (r.ok ? 'Ready' : 'Not ready') + ' · ' + i.chat_model;
+    $('status').textContent = (r.ok ? 'Ready' : 'Not ready') + ' · ' + i.chat_model.replace(/-q\d.*$/, '');
     const g = nodeEl.generate; g.base = i.chat_model.replace(/-instruct.*$/, '') + ' · Apple GPU';
     if (!g.sub.textContent.startsWith('streaming')) g.sub.textContent = g.base;
   } catch { $('dot').className = 'dot bad'; $('status').textContent = 'server unreachable'; }
