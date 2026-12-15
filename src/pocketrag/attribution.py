@@ -70,8 +70,9 @@ class Attributor:
     def feed(self, piece: str) -> list[dict]:
         out: list[dict] = []
         i = len(self.tok_starts)
-        # A sentence ended before this token if the text so far ends in . ! ? and this starts a new one.
-        if i and (re.search(r"[.!?]$", self.text) and piece[:1].isspace() or "\n" in piece[:1]):
+        # A sentence ended before this token if the text ends in . ! ? and this piece starts anew.
+        ended = re.search(r"[.!?]$", self.text) and piece[:1].isspace()
+        if i and (ended or "\n" in piece[:1]):
             out += self._sentence(i - 1)
         self.tok_starts.append(len(self.text))
         self.text += piece
@@ -99,7 +100,8 @@ class Attributor:
         first, self.sent_from = self.sent_from, last + 1
         if self.pvecs is None or first > last:
             return []
-        text = self.text[self.tok_starts[first]:self.tok_starts[last + 1] if last + 1 < len(self.tok_starts) else None]
+        stop = self.tok_starts[last + 1] if last + 1 < len(self.tok_starts) else None
+        text = self.text[self.tok_starts[first]:stop]
         text = CITE_RE.sub("", text).strip()
         if len(WORD_RE.findall(text.lower())) < 3:
             return []

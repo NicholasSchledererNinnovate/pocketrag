@@ -164,7 +164,8 @@ class LLMProxy(_Proxy):
                               for p in passages])
         pieces, first = 0, None
         detailed = getattr(self._inner, "stream_detailed", None)
-        source = detailed(messages) if detailed else ({"text": x} for x in self._inner.stream(messages))
+        source = (detailed(messages) if detailed
+                  else ({"text": x} for x in self._inner.stream(messages)))
         try:
             for item in source:
                 piece = item["text"]

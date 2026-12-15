@@ -232,6 +232,36 @@ pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-spa
 .idxbar .msg{margin-left:6px}
 .node.flash{outline:2px solid var(--c);outline-offset:3px}
 .detail code{font:11px "IBM Plex Mono",monospace;background:var(--paper);border:1px solid var(--hair);border-radius:5px;padding:0 4px}
+/* generation, token by token */
+.genview{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:22px 56px;width:100%}
+.genview .ans{grid-column:2}
+.ctxlist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ctxlist li{display:grid;gap:3px;padding:6px 8px;border-radius:8px;transition:background var(--dur-tint) var(--ease-out-soft)}
+.ctxlist li.hot{background:var(--t)}
+.ctxlist .h{font-size:12px;display:flex;gap:6px}
+.ctxlist .h b{font:500 11px "IBM Plex Mono",monospace;color:var(--k)}
+.ctxlist .h span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctxlist .m{font:10.5px "IBM Plex Mono",monospace;color:var(--muted)}
+.ctxlist .bar{height:3px;background:var(--hair);border-radius:2px;overflow:hidden}
+.ctxlist .bar i{display:block;height:100%;background:var(--mdl);transform-origin:left;transition:transform var(--dur-open) var(--ease-out-soft)}
+.toks{font-size:13.5px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.tk{border-radius:3px;cursor:default;transition:background var(--dur-tint) var(--ease-out-soft)}
+.tk.c2{background:var(--mdl-tint)}
+.tk.c1{background:color-mix(in srgb,var(--mdl) 28%,var(--card))}
+.tk.cp{box-shadow:inset 0 -2px 0 var(--idx)}
+.tk.ct{color:var(--app-ink);font-weight:500}
+.tk.on{outline:1.5px solid var(--ink);outline-offset:1px}
+.tk.new{animation:tokin var(--dur-hover) var(--ease-out-soft)}
+@keyframes tokin{from{opacity:0}to{opacity:1}}
+.tokinfo{border:1px solid var(--hair);border-radius:10px;padding:10px 12px;background:var(--paper);display:grid;gap:8px;font-size:12px}
+.tokinfo .alts{display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px;align-items:center;font:11px "IBM Plex Mono",monospace}
+.tokinfo .alts i{display:block;height:4px;border-radius:2px;background:var(--mdl);transform-origin:left}
+.tokinfo .why{display:grid;gap:4px;margin:0;padding-left:16px}
+.keyrow{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.keyrow span::before{content:"";display:inline-block;width:14px;height:0;border-top:2px solid var(--kc);vertical-align:middle;margin-right:5px}
+.ctxl{fill:none;stroke-width:1.4;stroke-linecap:round;transition:opacity var(--dur-open) var(--ease-out-soft)}
+.ctxl.cite{stroke:var(--app)} .ctxl.copy{stroke:var(--idx)} .ctxl.meaning{stroke:var(--mdl);stroke-dasharray:3 3}
+
 /* tracing a passage */
 .sel{background:var(--t);border-radius:6px;box-shadow:0 0 0 3px var(--t)}
 table.rrf tr.sel td{background:var(--t)}
@@ -268,7 +298,7 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
 
 <main>
 <div class="dia" id="dia" aria-label="System diagram: a request flows from the client through the API, retrieval and the language model, and the answer streams back.">
-  <svg class="wires" id="wires" aria-hidden="true"><g id="edges"></g><g id="glows"></g></svg>
+  <svg class="wires" id="wires" aria-hidden="true"><g id="edges"></g><g id="glows"></g><g id="ctx"></g></svg>
   <div class="playbar" role="group" aria-label="Playback">
     <span>Playback</span>
     <div class="seg" role="radiogroup" aria-label="Speed">
@@ -373,6 +403,9 @@ let currentRid = null;
 const dataByRid = new Map(), genByRid = new Map(), logByRid = new Map();
 let selected = null;    // {rid, id, n}: a cited passage being traced
 let idx = {files: new Map()};  // latest indexing run
+const newGen = () => ({toks: [], links: [], passages: [], sel: null, pinned: false, recent: []});
+let gen = newGen();
+const genStateByRid = new Map();
 
 // ---- rendering a layer -----------------------------------------------------------
 const chevron = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -408,7 +441,7 @@ function renderLayer(layer){
            <div class="span">${nodeHTML('fusion', 5)}</div></div>`;
   } else {
     body = open
-      ? `<div class="stages">${stage('prompt', 6)}${stage('generate', 7)}${stage('answer', 8)}</div>`
+      ? `<div class="genview">${stage('prompt', 6)}${stage('generate', 7)}<div class="ans">${stage('answer', 8)}</div></div>`
       : `<div class="rows"><div class="row">${nodeHTML('prompt', 6)}</div><div class="row">${nodeHTML('generate', 7)}</div><div class="row">${nodeHTML('answer', 8)}</div></div>`;
   }
   sec.innerHTML = `<div class="lhead"><span class="ltitle">${label}</span>
@@ -430,8 +463,8 @@ const STAGES = {
   embed:    {cls: 'mdl', title: '1 · Embed',   sub: 'question → 768 numbers'},
   retrieve: {cls: 'idx', title: '2 · Retrieve',sub: 'two searches, 30 candidates each'},
   fusion:   {cls: 'idx', title: '3 · Rerank',  sub: 'fuse the lists · build the prompt'},
-  prompt:   {cls: 'app', title: 'Prompt',      sub: 'what the model is given'},
-  generate: {cls: 'mdl', title: 'Generate',    sub: 'qwen3 4B · Apple GPU'},
+  prompt:   {cls: 'app', title: 'Context in the prompt', sub: 'the passages the model can draw on'},
+  generate: {cls: 'mdl', title: 'Generate · token by token', sub: 'qwen3 4B · each piece, its confidence and its sources'},
   answer:   {cls: 'app', title: 'Answer',      sub: 'streamed back with citations'},
 };
 function stage(id, i){
@@ -546,16 +579,22 @@ function detail(id){
   }
   case 'prompt': {
     const p = d.prompt;
-    return p ? `<dl class="kv"><dt>Size</dt><dd>${p.chars} chars · ~${p.approx_tokens} tokens</dd><dt>Passages</dt><dd>${d.fusion?.k ?? '–'}</dd></dl>
-      <p class="muted">A fixed instruction to answer only from the passages and cite them, then the passages, then the question.</p>` : wait('Waiting for retrieval.');
+    if (!expanded.generation) return p ? `<dl class="kv"><dt>Size</dt><dd>${p.chars} chars · ~${p.approx_tokens} tokens</dd><dt>Passages</dt><dd>${d.fusion?.k ?? '–'}</dd></dl>` : wait('Waiting for retrieval.');
+    if (!gen.passages.length) return wait(p ? 'Waiting for the model…' : 'Waiting for retrieval.');
+    return `<p class="muted">~${p?.approx_tokens ?? '…'} tokens: a fixed instruction, these passages, then the question.</p>
+      <ol class="ctxlist">${gen.passages.map(ctxItem).join('')}</ol>
+      <p class="muted">The bar is how close the sentence just written is in meaning to each passage.</p>`;
   }
   case 'generate': {
     const g = d.generate;
     if (!g) return wait('Waiting for the prompt.');
     const tps = g.ms && g.pieces ? (g.pieces / (g.ms / 1000)).toFixed(1) : null;
-    return `<dl class="kv"><dt>First token</dt><dd>${fmt(g.first_ms) || '…'}</dd>
-      <dt>Tokens</dt><dd>${g.pieces ?? '…'}${tps ? ' · ' + tps + '/s' : ''}</dd></dl>
-      <div class="stream" id="stream">${esc(genText)}</div>`;
+    if (!expanded.generation) return `<dl class="kv"><dt>First token</dt><dd>${fmt(g.first_ms) || '…'}</dd>
+      <dt>Tokens</dt><dd>${g.pieces ?? '…'}${tps ? ' · ' + tps + '/s' : ''}</dd></dl><div class="stream" id="stream">${esc(genText)}</div>`;
+    return `<dl class="kv"><dt>First token</dt><dd>${fmt(g.first_ms) || '…'}</dd><dt>Tokens</dt><dd>${g.pieces ?? gen.toks.length}${tps ? ' · ' + tps + '/s' : ''}</dd></dl>
+      <div class="keyrow"><span style="--kc:var(--app)">cites [n]</span><span style="--kc:var(--idx)">copies words from</span><span style="--kc:var(--mdl)">closest in meaning</span><span>shaded = model was less sure</span></div>
+      <div class="toks" id="toks">${gen.toks.map(tokHTML).join('')}</div>
+      <div id="tokinfo">${tokInfo()}</div>`;
   }
   case 'answer':
     return d.answer ? `<dl class="kv"><dt>Tokens</dt><dd>${d.answer.pieces}</dd><dt>Total</dt><dd>${fmt(d.client?.ms) || '…'}</dd></dl>
@@ -599,6 +638,88 @@ function onIndexEvent(ev){
   }
   ['files', 'chunk', 'vecstore'].forEach(refreshDetail);
   const m = $('idxmsg'); if (m) m.textContent = idxLine();
+}
+
+function ctxItem(p){
+  const hot = gen.sel != null && linksFor(gen.sel).some(l => l.n === p.n);
+  const sim = p.sim ?? 0;
+  return `<li class="${hot ? 'hot' : ''}" data-pn="${p.n}"><div class="h"><b>[${p.n}]</b><span title="${esc(p.section)}">${esc(p.section || p.source)}</span></div>
+    <div class="m">${esc(p.source)}${p.cites ? ` · cited ${p.cites}×` : ''}${p.copied ? ` · ${p.copied} copied` : ''}${p.sim != null ? ` · ${p.sim.toFixed(2)}` : ''}</div>
+    <div class="bar"><i style="transform:scaleX(${Math.max(0, Math.min(1, (sim - 0.3) / 0.6))})"></i></div></li>`;
+}
+function tokCls(t){
+  const c = t.p == null ? '' : t.p < 0.5 ? 'c1' : t.p < 0.9 ? 'c2' : '';
+  return [c, t.copy ? 'cp' : '', t.cite ? 'ct' : '', gen.sel === t.i ? 'on' : ''].join(' ');
+}
+const tokHTML = t => `<span class="tk ${tokCls(t)}" data-i="${t.i}">${esc(t.text)}</span>`;
+const linksFor = i => gen.links.filter(l => l.from <= i && i <= l.to);
+const pct = p => p == null ? '–' : (p * 100 >= 99.95 ? '100' : (p * 100).toFixed(p < 0.1 ? 1 : 0)) + '%';
+function tokInfo(){
+  const t = gen.toks[gen.sel ?? -1];
+  if (!t) return '<p class="muted">Hover a token to see how sure the model was, what else it considered, and which passage it came from. Click to pin.</p>';
+  const why = [];
+  for (const l of linksFor(t.i)){
+    if (l.kind === 'cite') why.push(`Cites passage <b>[${l.n}]</b> directly.`);
+    if (l.kind === 'copy') why.push(`Part of a phrase copied word for word from <b>[${l.n}]</b>: “${esc(l.words)}”.`);
+    if (l.kind === 'meaning'){
+      const order = l.sims.map((v, j) => [v, j + 1]).sort((a, b) => b[0] - a[0]);
+      why.push(`Its sentence is closest in meaning to <b>[${l.n}]</b> (${order[0][0].toFixed(2)}; next is [${order[1]?.[1] ?? '–'}] at ${order[1]?.[0].toFixed(2) ?? '–'}).`);
+    }
+  }
+  const seen = new Set(), dedup = why.filter(w => !seen.has(w) && seen.add(w));
+  return `<div class="tokinfo"><div><b>“${esc(t.text)}”</b> · token ${t.i + 1} · ${pct(t.p)} sure${gen.pinned ? ' · pinned' : ''}</div>
+    ${t.alts?.length ? `<div class="alts">${t.alts.map(([a, p]) => `<span>${esc(JSON.stringify(a))}</span><i style="transform:scaleX(${p ?? 0})"></i><span>${pct(p)}</span>`).join('')}</div>` : ''}
+    ${dedup.length ? `<ul class="why">${dedup.map(w => `<li>${w}</li>`).join('')}</ul>` : '<p class="muted">No direct link to a passage: wording from the model itself, or its sentence isn\'t finished yet.</p>'}</div>`;
+}
+function onToken(ev){
+  const t = {i: ev.i ?? gen.toks.length, text: ev.text, p: ev.p, alts: ev.alts};
+  gen.toks.push(t);
+  $('toks')?.insertAdjacentHTML('beforeend', tokHTML(t).replace('class="tk', 'class="tk new'));
+}
+function onLink(l){
+  gen.links.push(l); gen.recent.push(l); if (gen.recent.length > 6) gen.recent.shift();
+  for (let i = l.from; i <= l.to; i++){
+    const t = gen.toks[i]; if (!t) continue;
+    if (l.kind === 'copy') t.copy = true;
+    if (l.kind === 'cite') t.cite = true;
+    const el = document.querySelector(`.tk[data-i="${i}"]`); if (el) el.className = 'tk ' + tokCls(t);
+  }
+  const p = gen.passages.find(x => x.n === l.n);
+  if (p && l.kind === 'cite') p.cites++;
+  if (p && l.kind === 'copy') p.copied++;
+  if (l.kind === 'meaning') l.sims.forEach((v, j) => { if (gen.passages[j]) gen.passages[j].sim = v; });
+  const list = document.querySelector('.ctxlist'); if (list) list.innerHTML = gen.passages.map(ctxItem).join('');
+  drawCtx();
+}
+function selectTok(i, pin){
+  if (pin) gen.pinned = !(gen.pinned && gen.sel === i);
+  else if (gen.pinned) return;
+  gen.sel = i;
+  document.querySelectorAll('.tk.on').forEach(e => e.classList.remove('on'));
+  document.querySelector(`.tk[data-i="${i}"]`)?.classList.add('on');
+  const info = $('tokinfo'); if (info) info.innerHTML = tokInfo();
+  const list = document.querySelector('.ctxlist'); if (list) list.innerHTML = gen.passages.map(ctxItem).join('');
+  drawCtx();
+}
+document.addEventListener('mouseover', e => { const t = e.target.closest?.('.tk'); if (t) selectTok(+t.dataset.i, false); });
+document.addEventListener('click', e => { const t = e.target.closest?.('.tk'); if (t) selectTok(+t.dataset.i, true); });
+function drawCtx(){
+  const g = $('ctx'); if (!g) return;
+  g.innerHTML = '';
+  if (!expanded.generation) return;
+  const lines = gen.sel != null ? linksFor(gen.sel).map(l => [l, 1]) : gen.recent.map((l, k, a) => [l, 0.25 + 0.75 * (k + 1) / a.length]);
+  const seen = new Set();
+  for (const [l, op] of lines){
+    const key = l.kind + l.n + ':' + l.to; if (seen.has(key)) continue; seen.add(key);
+    const tk = document.querySelector(`.tk[data-i="${gen.sel ?? l.to}"]`), li = document.querySelector(`.ctxlist li[data-pn="${l.n}"]`);
+    if (!tk || !li) continue;
+    const A = rectOf(tk), B = rectOf(li);
+    const x1 = A.x - 2, y1 = A.y + A.h / 2, x2 = B.x + B.w, y2 = B.y + B.h / 2, m = (x1 + x2) / 2;
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`);
+    path.setAttribute('class', 'ctxl ' + l.kind); path.style.opacity = op;
+    g.appendChild(path);
+  }
 }
 
 function drawVector(){
@@ -662,7 +783,7 @@ function layoutWires(){
     const xa = A.x + A.w/2, ya = A.y + A.h, yd = ya + 18, yc = C.y + C.h/2;
     add('answer>client', `M${xa},${ya} V${yd - r} Q${xa},${yd} ${xa - r},${yd} H${L + r} Q${L},${yd} ${L},${yd - r} V${yc + r} Q${L},${yc} ${L + r},${yc} H${C.x}`, 'ret', 'app');
   }
-  paint();
+  paint(); drawCtx();
 }
 new ResizeObserver(() => layoutWires()).observe(dia);
 
@@ -699,7 +820,7 @@ function setMs(node, ms, err){
 }
 
 const DETAIL_OF = {client: ['client'], api: ['api'], embed: ['embed', 'client'], vector: ['retrieve'], keyword: ['retrieve'],
-  fusion: ['fusion'], prompt: ['fusion', 'prompt'], generate: ['generate'], answer: ['answer', 'client']};
+  fusion: ['fusion'], prompt: ['fusion', 'prompt'], generate: ['generate', 'prompt'], answer: ['answer', 'client']};
 
 const INDEX_NODES = new Set(['ingest', 'source', 'extract', 'chunk', 'embed_docs', 'store']);
 function onEvent(ev){
@@ -713,12 +834,15 @@ function onEvent(ev){
   if (ev.node === 'client' && ev.state === 'start'){ // a new request becomes the one the expanded views follow
     currentRid = ev.rid; data = {}; genText = '';
     dataByRid.set(ev.rid, data); logByRid.set(ev.rid, []); trimHistory();
+    gen = newGen(); genStateByRid.set(ev.rid, gen); drawCtx();
     ['client','api','embed','retrieve','fusion','prompt','generate','answer'].forEach(refreshDetail);
     dia.querySelectorAll('.ms').forEach(m => m.classList.remove('shown'));
   }
   const mine = ev.rid === currentRid;
 
+  if (ev.state === 'link'){ if (mine) onLink(ev); return; }
   if (ev.state === 'token'){
+    if (mine) onToken(ev);
     if (mine){ genText += ev.text; genByRid.set(ev.rid, genText); const s = $('stream'); if (s){ s.textContent = genText; s.scrollTop = s.scrollHeight; } }
     const st = chats.get(ev.rid);
     if (st && st.paced && pace !== 'live'){ st.mirror = (st.mirror || '') + ev.text; st.body.innerHTML = withCites(st.mirror, true); toBottom(); }
@@ -728,6 +852,7 @@ function onEvent(ev){
   if (mine){
     const {rid, node, state, t, ...rest} = ev;
     if (node === 'generate' && state === 'first_token') rest.first_ms = rest.ms, delete rest.ms;
+    if (node === 'generate' && state === 'start' && ev.passages) gen.passages = ev.passages.map(p => ({...p, cites: 0, copied: 0, sim: null}));
     data[node] = Object.assign(data[node] || {}, rest);
   }
 
@@ -750,7 +875,7 @@ function onEvent(ev){
       const st = chats.get(ev.rid); if (st){ st.pacedDone = true; finishChat(st); }
     }
   }
-  if (mine && ev.state !== 'start' || mine && ['embed','client','api'].includes(ev.node)) (DETAIL_OF[ev.node] || []).forEach(refreshDetail);
+  if (mine && ev.state !== 'start' || mine && ['embed','client','api','generate'].includes(ev.node)) (DETAIL_OF[ev.node] || []).forEach(refreshDetail);
   paint();
 }
 
@@ -760,10 +885,11 @@ const queue = [];
 let timer = null, waiting = false;
 const recByRid = new Map();
 let lastRec = null, replays = 0;
-const isStep = ev => ev.state !== 'token' && ev.state !== 'skip' && ev.node !== 'source' && ev.node !== 'api' && ev.node !== 'answer'
+const isStep = ev => ev.state !== 'token' && ev.state !== 'link' && ev.state !== 'skip' && ev.node !== 'source' && ev.node !== 'api' && ev.node !== 'answer'
   && (ev.state !== 'start' || ev.node === 'client' || ev.node === 'ingest');
 function dwell(ev){
   if (ev.state === 'token') return 35;
+  if (ev.state === 'link') return 0;
   if (ev.state === 'skip' || ev.node === 'source') return 60;
   if (ev.state === 'start') return 260;
   return INDEX_NODES.has(ev.node) ? 380 : 760;
@@ -864,11 +990,11 @@ $('tracelog').addEventListener('click', e => {
   el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
 });
 function trimHistory(){
-  for (const m of [dataByRid, genByRid, logByRid]) while (m.size > 8) m.delete(m.keys().next().value);
+  for (const m of [dataByRid, genByRid, logByRid, genStateByRid]) while (m.size > 8) m.delete(m.keys().next().value);
 }
 function showRequest(rid){ // put an earlier question back on the diagram
   if (rid === currentRid || !dataByRid.has(rid)) return;
-  currentRid = rid; data = dataByRid.get(rid); genText = genByRid.get(rid) || '';
+  currentRid = rid; data = dataByRid.get(rid); genText = genByRid.get(rid) || ''; gen = genStateByRid.get(rid) || newGen();
   LAYERS.forEach(l => expanded[l] && renderLayer(l)); drawVector(); requestAnimationFrame(layoutWires); renderLog();
 }
 
