@@ -17,6 +17,7 @@ import uuid
 from collections.abc import Iterator
 from typing import Any
 
+from .attribution import Attributor, parse_passages
 from .retrieval import Mode, Retriever, reciprocal_rank_fusion
 from .store import Hit, fts_query
 
@@ -140,6 +141,12 @@ class StoreProxy(_Proxy):
 
 
 class LLMProxy(_Proxy):
+    """Reports the prompt, then every token with its probability, alternatives and context links."""
+
+    def __init__(self, inner: Any, bus: EventBus, embedder: Any = None) -> None:
+        super().__init__(inner, bus)
+        self._embedder = embedder  # the plain embedder, so attribution doesn't fire embed events
+
     def stream(self, messages: list[dict]) -> Iterator[str]:
         bus = self._bus
         chars = sum(len(m.get("content", "")) for m in messages)
@@ -149,17 +156,29 @@ class LLMProxy(_Proxy):
             for m in messages
         ]
         bus.publish("prompt", "end", ms=0.0, chars=chars, approx_tokens=chars // 4, messages=shown)
+        passages = parse_passages(messages)
+        attrib = Attributor(passages, self._embedder)
         t = time.perf_counter()
-        bus.publish("generate", "start", model=getattr(self._inner, "model", ""))
+        bus.publish("generate", "start", model=getattr(self._inner, "model", ""),
+                    passages=[{"n": p.n, "source": p.source, "section": p.section}
+                              for p in passages])
         pieces, first = 0, None
+        detailed = getattr(self._inner, "stream_detailed", None)
+        source = detailed(messages) if detailed else ({"text": x} for x in self._inner.stream(messages))
         try:
-            for piece in self._inner.stream(messages):
+            for item in source:
+                piece = item["text"]
                 if first is None:
                     first = round((time.perf_counter() - t) * 1000, 1)
                     bus.publish("generate", "first_token", ms=first)
+                bus.publish("generate", "token", text=piece, i=pieces,
+                            p=item.get("p"), alts=item.get("alts") or [])
+                for link in attrib.feed(piece):
+                    bus.publish("generate", "link", **link)
                 pieces += 1
-                bus.publish("generate", "token", text=piece)
                 yield piece
+            for link in attrib.finish():
+                bus.publish("generate", "link", **link)
         except Exception:
             bus.publish("generate", "error", ms=round((time.perf_counter() - t) * 1000, 1))
             raise

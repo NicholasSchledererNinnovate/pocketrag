@@ -104,7 +104,7 @@ def create_app(
     llm = llm or OllamaChat(s.chat_model, s.ollama_url, s.num_ctx)
     bus = EventBus()
     retriever = InstrumentedRetriever(retriever, bus)
-    llm = LLMProxy(llm, bus)
+    llm = LLMProxy(llm, bus, embedder=getattr(retriever.embedder, "_inner", None))
     lock = threading.Lock()  # one SQLite connection: serialise retrieval
 
     app = FastAPI(title="pocketrag", version=__version__)
