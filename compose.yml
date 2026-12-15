@@ -1,0 +1,45 @@
+# Default stack: pocketrag in containers, Ollama running natively on the host.
+# On a Mac this is the right split: Docker on macOS has no access to the Apple GPU (Metal),
+# so Ollama inside a container would run on CPU only and be several times slower.
+#
+#   docker compose up -d            # build, index the sample docs, start the API
+#   curl localhost:8000/ready
+#
+# On a Linux box (optionally with an NVIDIA GPU) run Ollama in a container too:
+#   docker compose -f compose.yml -f compose.ollama.yml up -d
+
+x-app: &app
+  build: .
+  image: ghcr.io/${GITHUB_OWNER:-local}/pocketrag:${TAG:-latest}
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    POCKETRAG_DB: /index/pocketrag.db
+    POCKETRAG_OLLAMA_URL: ${POCKETRAG_OLLAMA_URL:-http://host.docker.internal:11434}
+    POCKETRAG_EMBEDDER: ${POCKETRAG_EMBEDDER:-ollama}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"   # makes the name work on Linux too
+  volumes:
+    - index:/index
+    - ${DOCS_DIR:-./data/fastapi-docs}:/docs:ro
+
+services:
+  ingest:
+    <<: *app
+    command: ["pocketrag", "ingest", "/docs"]
+    restart: "no"
+
+  api:
+    <<: *app
+    depends_on:
+      ingest:
+        condition: service_completed_successfully
+    ports:
+      # Published on the host's loopback only. Reach it remotely through an SSH tunnel or
+      # Tailscale, never by opening the port to the internet: there is no auth.
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+
+volumes:
+  index:

@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# lab: one entry point for every step of the follow-along tutorial.
+# Works with macOS's bash 3.2 and Linux. Run `./lab help` for the list of commands.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+VENV="$ROOT/.venv"
+CHAT_MODEL="${POCKETRAG_CHAT_MODEL:-qwen3:4b}"
+EMBED_MODEL="${POCKETRAG_EMBED_MODEL:-nomic-embed-text}"
+OLLAMA_URL="${POCKETRAG_OLLAMA_URL:-http://localhost:11434}"
+API_URL="${API_URL:-http://127.0.0.1:${API_PORT:-8000}}"
+
+bold() { printf '\033[1m%s\033[0m\n' "$*"; }
+ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+warn() { printf '  \033[33m!\033[0m %s\n' "$*"; }
+fail() { printf '  \033[31m✗\033[0m %s\n' "$*"; }
+die()  { fail "$*"; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+py()   { "$VENV/bin/python" "$@"; }
+rag()  { "$VENV/bin/pocketrag" "$@"; }
+
+need_venv() { [ -x "$VENV/bin/pocketrag" ] || die "Not installed yet. Run: ./lab setup"; }
+
+ollama_up() { curl -fsS "$OLLAMA_URL/api/version" >/dev/null 2>&1; }
+
+need_ollama() {
+  ollama_up && return 0
+  if have ollama; then
+    warn "Ollama is installed but not running; starting it in the background"
+    (ollama serve >/tmp/ollama.log 2>&1 &)
+    for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 1; ollama_up && return 0; done
+  fi
+  die "Ollama is not reachable at $OLLAMA_URL. Install it from https://ollama.com/download"
+}
+
+cmd_doctor() {
+  bold "Checking prerequisites"
+  if have python3; then
+    v=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+    if python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then ok "python $v"
+    else fail "python $v (need 3.10+; brew install python@3.12)"; fi
+  else fail "python3 missing"; fi
+  if have ollama; then ok "ollama $(ollama --version 2>/dev/null | awk '{print $NF}')"
+  else warn "ollama not installed (needed for native mode): https://ollama.com/download"; fi
+  if ollama_up; then ok "ollama server reachable at $OLLAMA_URL"
+  else warn "ollama server not running at $OLLAMA_URL"; fi
+  if have docker && docker info >/dev/null 2>&1; then ok "docker $(docker version -f '{{.Server.Version}}')"
+  else warn "docker not running (needed for docker modes only)"; fi
+  if [ "$(uname)" = "Darwin" ]; then
+    mem=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+    chip=$(sysctl -n machdep.cpu.brand_string 2>/dev/null || echo unknown)
+    ok "macOS, $chip, ${mem} GB unified memory"
+  else
+    mem=$(awk '/MemTotal/ {printf "%d", $2/1048576}' /proc/meminfo)
+    ok "$(uname -s), ${mem} GB RAM"
+  fi
+  [ "${mem:-0}" -ge 8 ] || warn "Under 8 GB: use smaller models (qwen3:1.7b, all-minilm)"
+  [ -x "$VENV/bin/pocketrag" ] && ok "pocketrag installed in .venv" || warn "pocketrag not installed: ./lab setup"
+}
+
+cmd_setup() {
+  bold "Creating virtualenv and installing pocketrag"
+  [ -d "$VENV" ] || python3 -m venv "$VENV"
+  "$VENV/bin/pip" install -q --upgrade pip
+  "$VENV/bin/pip" install -q -e '.[dev,server,pdf]'
+  ok "installed"
+  if have ollama; then
+    need_ollama
+    bold "Pulling models ($CHAT_MODEL, $EMBED_MODEL)"
+    ollama pull "$CHAT_MODEL"
+    ollama pull "$EMBED_MODEL"
+  else
+    warn "Skipping model pull: Ollama not installed"
+  fi
+  [ -f .env ] || { cp .env.example .env; ok "created .env from .env.example"; }
+}
+
+cmd_up() {
+  mode="${1:-native}"
+  case "$mode" in
+    native)
+      need_venv; need_ollama
+      bold "Indexing sample docs and starting the API on $API_URL (Ctrl-C to stop)"
+      rag ingest "${DOCS_DIR:-data/fastapi-docs}"
+      exec "$VENV/bin/pocketrag" serve --port "${API_PORT:-8000}" ;;
+    docker)
+      need_ollama   # Ollama runs natively (Metal GPU on a Mac); the app runs in containers
+      docker compose up -d --build
+      wait_ready ;;
+    docker-ollama)
+      docker compose -f compose.yml -f compose.ollama.yml up -d --build
+      wait_ready ;;
+    *) die "Unknown mode '$mode'. Use: native | docker | docker-ollama" ;;
+  esac
+}
+
+wait_ready() {
+  bold "Waiting for $API_URL/ready"
+  for _ in $(seq 1 120); do
+    if curl -fsS "$API_URL/ready" >/dev/null 2>&1; then ok "ready"; return 0; fi
+    sleep 2
+  done
+  docker compose ps -a
+  die "API not ready after 4 minutes. Check: docker compose logs"
+}
+
+cmd_down() {
+  docker compose -f compose.yml -f compose.ollama.yml down "$@"
+  ok "stopped (add -v to also delete the index and model volumes)"
+}
+
+cmd_smoke() {
+  bold "Smoke test against $API_URL"
+  curl -fsS "$API_URL/health" >/dev/null && ok "/health" || die "/health failed"
+  curl -fsS "$API_URL/search?q=CORS%20allowed%20origins&k=1" | grep -q cors.md \
+    && ok "/search finds cors.md" || die "/search did not return cors.md"
+  if curl -fsS "$API_URL/ready" >/dev/null 2>&1; then
+    curl -fsS -X POST "$API_URL/ask" -H 'content-type: application/json' \
+      -d '{"question":"How do I return a 404 error?"}' | grep -q '"answer"' \
+      && ok "/ask answered" || die "/ask failed"
+  else
+    warn "/ready is 503 (no model reachable): skipped /ask"
+  fi
+}
+
+cmd_eval() { need_venv; need_ollama; rag ingest data/fastapi-docs; rag eval "$@"; }
+
+cmd_load() {
+  need_venv
+  target="${1:-ollama}"; shift || true
+  [ "$target" = "ollama" ] && need_ollama
+  rag loadtest --target "$target" "$@"
+}
+
+cmd_remote() {
+  # Run the docker stack on another machine over SSH, from this one.
+  host="${1:-}"; shift || true
+  [ -n "$host" ] || die "Usage: ./lab remote user@host [up|down|ps|logs]"
+  docker context inspect lab-remote >/dev/null 2>&1 \
+    || docker context create lab-remote --docker "host=ssh://$host" >/dev/null
+  action="${1:-up}"
+  case "$action" in
+    up)   DOCKER_CONTEXT=lab-remote docker compose up -d --build ;;
+    down) DOCKER_CONTEXT=lab-remote docker compose down ;;
+    ps)   DOCKER_CONTEXT=lab-remote docker compose ps ;;
+    logs) DOCKER_CONTEXT=lab-remote docker compose logs -f --tail 50 ;;
+    *)    die "Unknown action '$action'" ;;
+  esac
+  ok "Done on $host. Reach the API with: ssh -N -L 8000:127.0.0.1:8000 $host"
+}
+
+cmd_demo() {
+  # No models needed: a stand-in model server (tools/fake_ollama.py) answers with canned
+  # text, so you can explore the web UI and the phase trace on any machine.
+  need_venv
+  if ollama_up; then die "Something already listens on $OLLAMA_URL (real Ollama?). Use ./lab up instead."; fi
+  bold "Starting the demo model server (canned answers, not a real model)"
+  "$VENV/bin/uvicorn" tools.fake_ollama:app --port 11434 >/tmp/fake_ollama.log 2>&1 &
+  fake=$!
+  trap 'kill $fake 2>/dev/null' EXIT INT TERM
+  for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 1; ollama_up && break; done
+  export POCKETRAG_DB="${POCKETRAG_DB:-demo.db}"
+  rag ingest data/fastapi-docs
+  ok "Open http://127.0.0.1:${API_PORT:-8000}/ in your browser"
+  "$VENV/bin/pocketrag" serve --port "${API_PORT:-8000}"
+}
+
+cmd_test() { need_venv; "$VENV/bin/ruff" check src tests; "$VENV/bin/pytest" -q; }
+
+cmd_help() {
+  cat <<USAGE
+Usage: ./lab <command>
+
+  doctor                 check Python, Ollama, Docker and memory
+  setup                  create .venv, install, pull models, create .env
+  up [native]            index docs and run the API + web UI with Ollama on this machine
+  demo                   web UI with a stand-in model server: no models or GPU needed
+  up docker              API in Docker, Ollama native (best on a Mac: uses the GPU)
+  up docker-ollama       API and Ollama both in Docker (Linux servers, NVIDIA GPUs)
+  down [-v]              stop the Docker stack
+  smoke                  hit /health, /search and /ask
+  eval [--answers]       retrieval (and answer) evaluation
+  load [ollama|api] ...  concurrency load test, e.g. ./lab load ollama --levels 1,2,4,8
+  remote user@host [up|down|ps|logs]
+                         run the Docker stack on another machine over SSH
+  test                   lint and unit tests
+USAGE
+}
+
+c="${1:-help}"; shift || true
+case "$c" in
+  doctor|setup|up|down|smoke|eval|load|remote|demo|test|help) "cmd_$c" "$@" ;;
+  *) cmd_help; exit 1 ;;
+esac

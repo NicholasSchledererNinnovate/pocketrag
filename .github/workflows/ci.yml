@@ -1,0 +1,54 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e '.[dev,server]'
+      - run: ruff check src tests && ruff format --check src tests
+      - run: shellcheck -S warning lab
+      - run: pytest -q
+      - name: Offline retrieval eval
+        run: |
+          pocketrag ingest data/fastapi-docs --embedder hash --db ci.db
+          pocketrag eval --embedder hash --db ci.db
+          cat results/retrieval_hash_512.md >> "$GITHUB_STEP_SUMMARY"
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name (registry paths must be lowercase)
+        run: echo "GITHUB_OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+      - name: Build image
+        run: docker build -t "ghcr.io/$GITHUB_OWNER/pocketrag:latest" .
+      - name: Compose smoke test (offline embedder, no models)
+        env:
+          POCKETRAG_EMBEDDER: hash
+        run: |
+          docker compose up -d --no-build
+          for i in $(seq 1 30); do curl -fsS localhost:8000/health && break; sleep 2; done
+          ./lab smoke
+          docker compose down -v
+      - name: Push to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "ghcr.io/$GITHUB_OWNER/pocketrag:latest" "ghcr.io/$GITHUB_OWNER/pocketrag:${{ github.sha }}"
+          docker push "ghcr.io/$GITHUB_OWNER/pocketrag:latest"
+          docker push "ghcr.io/$GITHUB_OWNER/pocketrag:${{ github.sha }}"
