@@ -246,7 +246,7 @@ function onEvent(ev){
       n.ms.textContent = ev.state === 'error' ? 'error' : fmt(ev.ms);
       n.ms.classList.add('shown');
     }
-    if (ev.node === 'generate' && n) n.sub.textContent = n.base + (ev.pieces ? ' · ' + ev.pieces + ' tokens' : '');
+    if (ev.node === 'generate' && n) n.sub.textContent = ev.pieces ? ev.pieces + ' tokens · Apple GPU' : n.base;
     if (ev.node === 'client'){
       r.lit.add('answer>client'); spark('answer>client');
       const last = $('last');
