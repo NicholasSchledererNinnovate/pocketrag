@@ -46,6 +46,6 @@ def test_trace_endpoint_and_ui(retriever):
     assert events[0] == "phase" and events[-1] == "done" and "token" in events
     datas = [json.loads(ln[6:]) for ln in r.text.splitlines() if ln.startswith("data: ")]
     assert datas[-1]["answer"].startswith("Rockets")
-    ui = c.get("/")
+    ui = c.get("/console")
     assert ui.status_code == 200 and "pocketrag" in ui.text and "/trace" in ui.text
     assert c.get("/info").json()["embedder"] == "hash:512"
