@@ -73,7 +73,8 @@ details.srcs summary::before{content:"›";display:inline-block;transition:trans
 details.srcs[open] summary::before{transform:rotate(90deg)}
 details.srcs ol{margin:6px 0 0;padding-left:20px;display:grid;gap:3px;animation:open var(--dur-open) var(--ease-out-soft) both}
 details.srcs li.cited{color:var(--ink)}
-details.srcs .mono{font-size:11.5px}
+details.srcs .mono{display:block;font-size:11px;color:var(--muted)}
+.a code{font-family:"IBM Plex Mono",monospace;font-size:12.5px;background:var(--paper);border:1px solid var(--hair);border-radius:5px;padding:0 4px}
 .composer{display:flex;gap:8px;align-items:flex-end;padding:12px;border-top:1px solid var(--hair)}
 .composer textarea{flex:1;resize:none;font:inherit;font-size:14px;line-height:1.45;color:var(--ink);background:var(--paper);
   border:1px solid var(--hair);border-radius:12px;padding:9px 12px;max-height:140px;min-height:40px;
@@ -353,7 +354,9 @@ setInterval(health, 30000);
 // ---- chat --------------------------------------------------------------------
 const thread = $('thread'), q = $('q'), send = $('send');
 const esc = t => t.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const withCites = t => esc(t).replace(/\[(\d+)\]/g, '<span class="cite">$1</span>');
+const withCites = (t, streaming) => esc(streaming ? t.replace(/\[\d*$/, '') : t)
+  .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+  .replace(/\[(\d+)\]/g, '<span class="cite">$1</span>');
 const div = (cls, html) => { const d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; return d; };
 const toBottom = () => { thread.scrollTop = thread.scrollHeight; };
 
@@ -392,8 +395,8 @@ async function ask(question){
         const ev = (block.match(/^event: (.*)$/m) || [])[1];
         const data = JSON.parse((block.match(/^data: (.*)$/m) || [, 'null'])[1]);
         if (ev === 'sources'){ sources = data; body.innerHTML = '<span class="state">Writing…</span>'; }
-        else if (ev === 'token'){ text += data; body.innerHTML = withCites(text); }
-        else if (ev === 'done'){ citations = data.citations || []; }
+        else if (ev === 'token'){ text += data; body.innerHTML = withCites(text, true); }
+        else if (ev === 'done'){ citations = data.citations || []; body.innerHTML = withCites(text); }
         else if (ev === 'error'){ throw new Error('The model stopped: ' + data); }
       }
       toBottom();
