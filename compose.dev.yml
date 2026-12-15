@@ -17,6 +17,8 @@ services:
       - --port=8000
       - --reload
       - --reload-dir=/app/src
+      # Open live-event streams (the diagram page) would otherwise hold a reload forever.
+      - --timeout-graceful-shutdown=2
     environment:
       # The mounted source wins over the copy installed in the image.
       PYTHONPATH: /app/src
