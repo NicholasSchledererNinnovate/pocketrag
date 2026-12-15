@@ -42,7 +42,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px);gap:cl
 
 /* ---- diagram ---------------------------------------------------------------- */
 .dia{position:relative;max-width:1000px;margin:0 auto;width:100%;padding-left:40px}
-.wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:1}
 .edge{fill:none;stroke:var(--hair-2);stroke-width:1}
 .edge.ret{stroke-dasharray:2 5}
 .glow{fill:none;stroke:var(--c);stroke-width:1.6;opacity:0;transition:opacity var(--dur-hover) var(--ease-exit)}
@@ -460,6 +460,8 @@ function edgeList(){
   const set = new Map();
   for (const [to, froms] of Object.entries(FEEDS)) for (const f of froms){
     const a = boxOf(f), b = boxOf(to);
+    // Expanded retrieval reads left to right: Embed → Retrieve → Rerank, so no API → Retrieve shortcut.
+    if (expanded.retrieval && a === 'api' && b === 'retrieve') continue;
     if (a !== b) set.set(a + '>' + b, [a, b, NODES[to].cls]);
   }
   return [...set.values()];
