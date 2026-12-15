@@ -214,6 +214,7 @@ details.srcs .mono{display:block;font-size:11px;color:var(--muted)}
 .node.sm{width:148px;padding-left:24px}
 .node.sm::before{left:11px}
 .edge.off{stroke-dasharray:4 4}
+.detail>*{min-width:0}
 .files{list-style:none;margin:0;padding:0;display:grid;gap:3px;max-height:180px;overflow:auto;font:10.5px/1.5 "IBM Plex Mono",monospace}
 .files li{display:flex;justify-content:space-between;gap:8px;color:var(--muted)}
 .files li.added{color:var(--ink)}
@@ -223,7 +224,7 @@ details.srcs .mono{display:block;font-size:11px;color:var(--muted)}
 .chunks .h{font-size:12px;color:var(--ink)}
 .chunks .m{font:10.5px "IBM Plex Mono",monospace;color:var(--muted)}
 .chunks .x{font-size:11.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-pre.raw{margin:0;max-height:160px;overflow:auto;white-space:pre-wrap;font:10.5px/1.5 "IBM Plex Mono",monospace;background:var(--paper);border:1px solid var(--hair);border-radius:8px;padding:8px}
+pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-space:pre-wrap;font:10.5px/1.5 "IBM Plex Mono",monospace;background:var(--paper);border:1px solid var(--hair);border-radius:8px;padding:8px}
 .strip{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;height:18px}
 .strip i{display:block;border-radius:1px}
 
@@ -832,7 +833,7 @@ function describe(ev){
   case 'embed:end':         return [`<b>Embedded</b> the question into ${x.dims} numbers`, fmt(x.ms)];
   case 'vector:end':        return [`<b>Vector search</b> compared ${x.scanned} passages, kept ${x.candidates}`, fmt(x.ms)];
   case 'keyword:end': {
-    const terms = (x.query || '').match(/"([^"]+)"/g)?.map(t => t.slice(1, -1)).join(', ') || '';
+    const terms = (x.query || dataByRid.get(x.rid)?.keyword?.query || '').match(/"([^"]+)"/g)?.map(t => t.slice(1, -1)).join(', ') || '';
     return [`<b>Keyword search</b> for ${esc(terms)}, kept ${x.candidates}`, fmt(x.ms)];
   }
   case 'fusion:end':        return [`<b>Fused</b> both lists; kept the top ${x.k}`, fmt(x.ms)];
