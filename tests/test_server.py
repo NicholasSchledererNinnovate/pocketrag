@@ -61,3 +61,21 @@ def test_diagram_and_console_pages(retriever):
     c = client(retriever)
     assert "AI Architects" in c.get("/").text
     assert c.get("/console").status_code == 200
+
+
+def test_ingest_endpoint_reports_each_step(retriever, docs):
+    s = Settings(ollama_url="http://127.0.0.1:9", docs_dir=docs)
+    c = TestClient(create_app(s, retriever=retriever, llm=FakeLLM()))
+    seen = []
+    c.app.state.bus.publish = lambda node, state, **data: seen.append((node, state))
+    body = c.post("/ingest", json={"force": True}).json()
+    assert body["added"] == 2 and body["total"] > 0
+    for node in ("ingest", "source", "extract", "chunk", "embed_docs", "store"):
+        assert (node, "end") in seen
+    unchanged = c.post("/ingest", json={}).json()
+    assert unchanged["unchanged"] == 2 and unchanged["added"] == 0
+
+
+def test_request_id_header(retriever):
+    r = client(retriever).get("/search", params={"q": "rocket"})
+    assert len(r.headers["x-request-id"]) == 6

@@ -7,6 +7,7 @@ Endpoints
   POST /ask      answer with citations; `"stream": true` returns Server-Sent Events
   POST /trace    the same pipeline as SSE, one event per phase with timings (powers the console)
   GET  /events   live Server-Sent Events: which part of the system each request is in
+  POST /ingest   re-index the documents folder, reporting each file's steps on /events
   GET  /         the live system diagram
   GET  /console  the ask-and-inspect console
 """
@@ -30,6 +31,7 @@ from . import __version__
 from .config import Settings
 from .embeddings import build_embedder
 from .events import EventBus, InstrumentedRetriever, LLMProxy, current_rid, new_rid
+from .ingest import ingest as run_ingest
 from .llm import OllamaChat
 from .pipeline import RAG, ChatModel, cited_indices
 from .retrieval import Mode, Retriever
@@ -46,6 +48,10 @@ class AskRequest(BaseModel):
     k: int = Field(5, ge=1, le=20)
     mode: Mode = Mode.hybrid
     stream: bool = False
+
+
+class IngestRequest(BaseModel):
+    force: bool = Field(False, description="Re-embed every file, even unchanged ones")
 
 
 class TraceRequest(BaseModel):
@@ -115,6 +121,7 @@ def create_app(
             bus.publish("api", "start", rid=rid, path=path)
         response = await call_next(request)
         if path in TRACKED:
+            response.headers["x-request-id"] = rid
             response.body_iterator = _report_when_sent(
                 response.body_iterator, bus, rid, start, response.status_code
             )
@@ -214,6 +221,38 @@ def create_app(
                 yield f"event: error\ndata: {json.dumps(err)}\n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream")
+
+    ingest_lock = threading.Lock()
+
+    @app.post("/ingest")
+    def ingest_endpoint(req: IngestRequest) -> dict:
+        if not ingest_lock.acquire(blocking=False):
+            raise HTTPException(409, "Indexing is already running")
+        rid = new_rid()
+
+        def emit(node: str, state: str, **data) -> None:
+            bus.publish(node, state, rid=rid, **data)
+
+        try:
+            store = getattr(retriever.store, "_inner", retriever.store)
+            embedder = getattr(retriever.embedder, "_inner", retriever.embedder)
+            start = time.perf_counter()
+            emit("ingest", "start", folder=str(s.docs_dir), force=req.force)
+            try:
+                with lock:  # searches wait while the index is rewritten
+                    report = run_ingest(s.docs_dir, store, embedder, s.chunk_words,
+                                        s.chunk_overlap, on_event=emit, force=req.force)
+                    total = store.count()
+            except (httpx.HTTPError, OSError, SystemExit) as exc:
+                emit("ingest", "error", error=str(exc))
+                raise HTTPException(503, f"Indexing failed: {exc}") from exc
+            body = {"rid": rid, "added": report.added, "unchanged": report.unchanged,
+                    "removed": report.removed, "chunks": report.chunks, "total": total,
+                    "ms": round((time.perf_counter() - start) * 1000, 1)}
+            emit("ingest", "end", **{k: v for k, v in body.items() if k != "rid"})
+            return body
+        finally:
+            ingest_lock.release()
 
     @app.get("/", include_in_schema=False)
     def diagram() -> FileResponse:

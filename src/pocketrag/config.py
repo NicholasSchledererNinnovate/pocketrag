@@ -27,6 +27,8 @@ class Settings:
     # "ollama" for real embeddings, "hash" for the offline embedder (CI, demos, no models).
     embedder: str = field(default_factory=lambda: _env("EMBEDDER", "ollama"))
     db_path: Path = field(default_factory=lambda: Path(_env("DB", "pocketrag.db")))
+    # Folder the API re-indexes from when asked (POST /ingest). Compose mounts it at /docs.
+    docs_dir: Path = field(default_factory=lambda: Path(_env("DOCS", "data/fastapi-docs")))
     # Chunking, measured in words (a cheap, tokenizer-free stand-in for tokens).
     chunk_words: int = field(default_factory=lambda: int(_env("CHUNK_WORDS", "220")))
     chunk_overlap: int = field(default_factory=lambda: int(_env("CHUNK_OVERLAP", "40")))

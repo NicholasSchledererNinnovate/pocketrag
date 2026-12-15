@@ -16,6 +16,7 @@ x-app: &app
       required: false
   environment:
     POCKETRAG_DB: /index/pocketrag.db
+    POCKETRAG_DOCS: /docs
     POCKETRAG_OLLAMA_URL: ${POCKETRAG_OLLAMA_URL:-http://host.docker.internal:11434}
     POCKETRAG_EMBEDDER: ${POCKETRAG_EMBEDDER:-ollama}
   extra_hosts:
