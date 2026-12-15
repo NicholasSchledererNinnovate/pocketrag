@@ -143,9 +143,10 @@ const EDGES = [
   ['client','api'],['api','embed'],['embed','vector'],['api','keyword'],
   ['vector','fusion'],['keyword','fusion'],['fusion','prompt'],['prompt','generate'],['generate','answer'],
 ];
-const RETURN = (() => {
+const RETURN = (() => {  // runs down the left margin, clear of every node
   const xa = NODES.answer.x - W/2, ya = NODES.answer.y, xc = NODES.client.x - W/2, yc = NODES.client.y;
-  return `M${xa},${ya} C${xa-150},${ya} ${xc-150},${yc} ${xc},${yc}`;
+  const L = 56, r = 16;
+  return `M${xa},${ya} H${L+r} Q${L},${ya} ${L},${ya-r} V${yc+r} Q${L},${yc} ${L+r},${yc} H${xc}`;
 })();
 
 const el = (tag, attrs = {}, parent) => {
@@ -160,7 +161,7 @@ const $ = id => document.getElementById(id);
 for (const b of BANDS){
   const g = el('g', {class: 'band'}, $('bands'));
   el('line', {x1: 24, x2: 736, y1: b.y0, y2: b.y0}, g);
-  const t = el('text', {x: 24, y: b.y0 + 20}, g); t.textContent = b.label;
+  const t = el('text', {x: 736, y: b.y0 + 20, 'text-anchor': 'end'}, g); t.textContent = b.label;
 }
 
 const glow = {};
@@ -226,7 +227,7 @@ function light(r, node){
   }
 }
 
-const fmt = ms => ms == null ? '' : ms >= 1000 ? (ms/1000).toFixed(1) + ' s' : Math.round(ms) + ' ms';
+const fmt = ms => ms == null ? '' : ms < 1 ? '<1 ms' : ms >= 1000 ? (ms/1000).toFixed(1) + ' s' : Math.round(ms) + ' ms';
 
 function onEvent(ev){
   let r = requests.get(ev.rid);
