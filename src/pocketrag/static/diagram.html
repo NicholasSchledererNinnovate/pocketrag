@@ -236,6 +236,7 @@ pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-spa
 .genview{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:22px 56px;width:100%}
 .genview .ans{grid-column:2}
 .ctxlist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ctxlist li,.ctxlist .h,.ctxlist .h span{min-width:0}
 .ctxlist li{display:grid;gap:3px;padding:6px 8px;border-radius:8px;transition:background var(--dur-tint) var(--ease-out-soft)}
 .ctxlist li.hot{background:var(--t)}
 .ctxlist .h{font-size:12px;display:flex;gap:6px}
@@ -583,7 +584,7 @@ function detail(id){
     if (!gen.passages.length) return wait(p ? 'Waiting for the model…' : 'Waiting for retrieval.');
     return `<p class="muted">~${p?.approx_tokens ?? '…'} tokens: a fixed instruction, these passages, then the question.</p>
       <ol class="ctxlist">${gen.passages.map(ctxItem).join('')}</ol>
-      <p class="muted">The bar is how close the sentence just written is in meaning to each passage.</p>`;
+      <p class="muted">The bar compares how close in meaning the sentence just written is to each passage (longest = closest).</p>`;
   }
   case 'generate': {
     const g = d.generate;
@@ -591,7 +592,7 @@ function detail(id){
     const tps = g.ms && g.pieces ? (g.pieces / (g.ms / 1000)).toFixed(1) : null;
     if (!expanded.generation) return `<dl class="kv"><dt>First token</dt><dd>${fmt(g.first_ms) || '…'}</dd>
       <dt>Tokens</dt><dd>${g.pieces ?? '…'}${tps ? ' · ' + tps + '/s' : ''}</dd></dl><div class="stream" id="stream">${esc(genText)}</div>`;
-    return `<dl class="kv"><dt>First token</dt><dd>${fmt(g.first_ms) || '…'}</dd><dt>Tokens</dt><dd>${g.pieces ?? gen.toks.length}${tps ? ' · ' + tps + '/s' : ''}</dd></dl>
+    return `<dl class="kv"><dt>First token</dt><dd>${fmt(g.first_ms) || '…'}</dd><dt>Tokens</dt><dd id="tokcount">${g.pieces ?? gen.toks.length}${tps ? ' · ' + tps + '/s' : ''}</dd></dl>
       <div class="keyrow"><span style="--kc:var(--app)">cites [n]</span><span style="--kc:var(--idx)">copies words from</span><span style="--kc:var(--mdl)">closest in meaning</span><span>shaded = model was less sure</span></div>
       <div class="toks" id="toks">${gen.toks.map(tokHTML).join('')}</div>
       <div id="tokinfo">${tokInfo()}</div>`;
@@ -642,10 +643,12 @@ function onIndexEvent(ev){
 
 function ctxItem(p){
   const hot = gen.sel != null && linksFor(gen.sel).some(l => l.n === p.n);
-  const sim = p.sim ?? 0;
+  const sims = gen.passages.map(x => x.sim).filter(x => x != null);
+  const lo = Math.min(...sims), hi = Math.max(...sims);
+  const w = p.sim == null ? 0 : hi > lo ? 0.15 + 0.85 * (p.sim - lo) / (hi - lo) : 1;
   return `<li class="${hot ? 'hot' : ''}" data-pn="${p.n}"><div class="h"><b>[${p.n}]</b><span title="${esc(p.section)}">${esc(p.section || p.source)}</span></div>
     <div class="m">${esc(p.source)}${p.cites ? ` · cited ${p.cites}×` : ''}${p.copied ? ` · ${p.copied} copied` : ''}${p.sim != null ? ` · ${p.sim.toFixed(2)}` : ''}</div>
-    <div class="bar"><i style="transform:scaleX(${Math.max(0, Math.min(1, (sim - 0.3) / 0.6))})"></i></div></li>`;
+    <div class="bar"><i style="transform:scaleX(${w})"></i></div></li>`;
 }
 function tokCls(t){
   const c = t.p == null ? '' : t.p < 0.5 ? 'c1' : t.p < 0.9 ? 'c2' : '';
@@ -675,6 +678,7 @@ function onToken(ev){
   const t = {i: ev.i ?? gen.toks.length, text: ev.text, p: ev.p, alts: ev.alts};
   gen.toks.push(t);
   $('toks')?.insertAdjacentHTML('beforeend', tokHTML(t).replace('class="tk', 'class="tk new'));
+  const c = $('tokcount'); if (c) c.textContent = gen.toks.length;
 }
 function onLink(l){
   gen.links.push(l); gen.recent.push(l); if (gen.recent.length > 6) gen.recent.shift();
@@ -713,8 +717,9 @@ function drawCtx(){
     const key = l.kind + l.n + ':' + l.to; if (seen.has(key)) continue; seen.add(key);
     const tk = document.querySelector(`.tk[data-i="${gen.sel ?? l.to}"]`), li = document.querySelector(`.ctxlist li[data-pn="${l.n}"]`);
     if (!tk || !li) continue;
-    const A = rectOf(tk), B = rectOf(li);
-    const x1 = A.x - 2, y1 = A.y + A.h / 2, x2 = B.x + B.w, y2 = B.y + B.h / 2, m = (x1 + x2) / 2;
+    // Lines leave from the left edge of the answer text at the token's line, so they never cross the text.
+    const A = rectOf(tk), T = rectOf($('toks')), B = rectOf(li);
+    const x1 = T.x - 6, y1 = A.y + A.h / 2, x2 = B.x + B.w, y2 = B.y + B.h / 2, m = (x1 + x2) / 2;
     const path = document.createElementNS(NS, 'path');
     path.setAttribute('d', `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`);
     path.setAttribute('class', 'ctxl ' + l.kind); path.style.opacity = op;
