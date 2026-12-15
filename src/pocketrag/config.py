@@ -16,7 +16,9 @@ class Settings:
     # Where Ollama is listening. The default is Ollama's own default.
     ollama_url: str = field(default_factory=lambda: _env("OLLAMA_URL", "http://localhost:11434"))
     # Small models that fit comfortably in 16 GB of unified memory together.
-    chat_model: str = field(default_factory=lambda: _env("CHAT_MODEL", "qwen3:4b"))
+    chat_model: str = field(
+        default_factory=lambda: _env("CHAT_MODEL", "qwen3:4b-instruct-2507-q4_K_M")
+    )
     embed_model: str = field(default_factory=lambda: _env("EMBED_MODEL", "nomic-embed-text"))
     # nomic-embed-text was trained with task prefixes; other models ignore them harmlessly,
     # but set both to "" for models that were not (e.g. bge-m3).

@@ -20,6 +20,17 @@ class OllamaChat:
         self.num_ctx = num_ctx
         self._client = httpx.Client(base_url=url, timeout=timeout)
 
+    @staticmethod
+    def is_reasoning_model(model: str) -> bool:
+        """Hybrid "thinking" families. Instruct builds (e.g. qwen3:4b-instruct-2507) don't think.
+
+        Note: some Ollama versions ignore think=false for qwen3:4b and put the reasoning in the
+        answer, which is why the default chat model is the instruct build.
+        """
+        name = model.lower()
+        families = ("qwen3", "deepseek-r1", "gpt-oss")
+        return name.startswith(families) and "instruct" not in name
+
     def _payload(self, messages: list[dict], stream: bool, fmt: str | None) -> dict:
         payload: dict = {
             "model": self.model,
@@ -29,7 +40,7 @@ class OllamaChat:
         }
         # Reasoning models (qwen3, deepseek-r1...) can skip their thinking phase for RAG,
         # where the answer is mostly reading, not reasoning. It cuts latency a lot on a laptop.
-        if any(self.model.startswith(p) for p in ("qwen3", "deepseek-r1", "gpt-oss")):
+        if self.is_reasoning_model(self.model):
             payload["think"] = False
         if fmt:
             payload["format"] = fmt

@@ -22,6 +22,8 @@ from dataclasses import asdict, dataclass
 
 import httpx
 
+from .llm import OllamaChat
+
 PROMPT = "Explain in about 80 words why a web API might need CORS."
 
 
@@ -65,7 +67,7 @@ async def _one_ollama(client: httpx.AsyncClient, model: str, max_tokens: int) ->
         "stream": True,
         "options": {"temperature": 0, "num_predict": max_tokens},
     }
-    if model.startswith(("qwen3", "deepseek-r1", "gpt-oss")):
+    if OllamaChat.is_reasoning_model(model):
         body["think"] = False
     async with client.stream("POST", "/api/generate", json=body) as resp:
         resp.raise_for_status()

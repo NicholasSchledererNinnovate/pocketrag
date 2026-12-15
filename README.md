@@ -77,7 +77,7 @@ flowchart LR
       D --> R[Reciprocal Rank Fusion]
       B --> R
       R --> P[Prompt with numbered passages]
-      P --> L[qwen3:4b via Ollama]
+      P --> L[qwen3 4B instruct via Ollama]
       L --> A[Answer with citations<br/>or 'I don't know']
     end
     V -.-> D
@@ -86,7 +86,7 @@ flowchart LR
 
 | Piece | Choice | Why |
 |---|---|---|
-| Chat model | `qwen3:4b` (thinking off) | Good instruction following at ~2.5 GB; leaves room on 16 GB. RAG is mostly reading, so skipping the thinking phase cuts latency a lot. |
+| Chat model | `qwen3:4b-instruct-2507-q4_K_M` | The non-thinking instruct build of Qwen3 4B, ~2.5 GB. RAG is mostly reading, not reasoning. On Ollama 0.40.22 the hybrid `qwen3:4b` ignored `think: false` and put its reasoning in the answer (65–117 s per question); this build answered in about 12 s on the lab machine. |
 | Embeddings | `nomic-embed-text` | ~0.3 GB, 8k context, strong retrieval for its size. Swappable via env var (`bge-m3`, `qwen3-embedding:0.6b`). |
 | Keyword search | SQLite FTS5 (BM25, Porter stemming) | Exact terms such as `UploadFile` or `Last-Event-ID` are where embeddings are weakest. Built into Python's `sqlite3`. |
 | Fusion | Reciprocal Rank Fusion (c=60) | Uses ranks only, so BM25 and cosine scores need no calibration. |

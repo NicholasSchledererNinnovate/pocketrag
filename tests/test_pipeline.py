@@ -80,3 +80,8 @@ def test_ollama_clients_speak_the_api():
     assert "".join(chat.stream([{"role": "user", "content": "q"}])) == "hi there"
     assert seen["/api/chat"]["think"] is False
     assert seen["/api/chat"]["options"]["temperature"] == 0
+
+    instruct = OllamaChat("qwen3:4b-instruct-2507-q4_K_M")
+    instruct._client = httpx.Client(base_url="http://x", transport=transport)
+    "".join(instruct.stream([{"role": "user", "content": "q"}]))
+    assert "think" not in seen["/api/chat"]

@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 VENV="$ROOT/.venv"
-CHAT_MODEL="${POCKETRAG_CHAT_MODEL:-qwen3:4b}"
+CHAT_MODEL="${POCKETRAG_CHAT_MODEL:-qwen3:4b-instruct-2507-q4_K_M}"
 EMBED_MODEL="${POCKETRAG_EMBED_MODEL:-nomic-embed-text}"
 OLLAMA_URL="${POCKETRAG_OLLAMA_URL:-http://localhost:11434}"
 API_URL="${API_URL:-http://127.0.0.1:${API_PORT:-8000}}"
