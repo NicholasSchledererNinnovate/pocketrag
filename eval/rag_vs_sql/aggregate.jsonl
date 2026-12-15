@@ -1,0 +1,15 @@
+{"id": "c01", "question": "How many documentation pages are in this collection?", "kind": "count", "expected": 40, "reference_sql": "SELECT COUNT(*) FROM pages"}
+{"id": "c02", "question": "Which page has the most code examples?", "kind": "one", "expected": "query-params-str-validations.md", "reference_sql": "SELECT source FROM pages ORDER BY code_examples DESC LIMIT 1"}
+{"id": "c03", "question": "Which pages have only one code example?", "kind": "set", "expected": ["cors.md", "encoder.md", "static-files.md"], "reference_sql": "SELECT source FROM pages WHERE code_examples = 1"}
+{"id": "c04", "question": "How many pages contain at least one warning box?", "kind": "count", "expected": 12, "reference_sql": "SELECT COUNT(*) FROM pages WHERE warnings > 0"}
+{"id": "c05", "question": "Which page is the longest, by word count?", "kind": "one", "expected": "bigger-applications.md", "reference_sql": "SELECT source FROM pages ORDER BY words DESC LIMIT 1"}
+{"id": "c06", "question": "How many pages are longer than 1,000 words?", "kind": "count", "expected": 9, "reference_sql": "SELECT COUNT(*) FROM pages WHERE words > 1000"}
+{"id": "c07", "question": "How many tip boxes are there across all the pages in total?", "kind": "count", "expected": 63, "reference_sql": "SELECT SUM(tips) FROM pages"}
+{"id": "c08", "question": "Which page has the most tip boxes?", "kind": "one", "expected": "bigger-applications.md", "reference_sql": "SELECT source FROM pages ORDER BY tips DESC LIMIT 1"}
+{"id": "c09", "question": "Which pages have the word \"Request\" in their title?", "kind": "set", "expected": ["body.md", "request-files.md", "request-forms-and-files.md", "schema-extra-example.md"], "reference_sql": "SELECT source FROM pages WHERE title LIKE '%Request%'"}
+{"id": "c10", "question": "What is the average length of a page in words, rounded to the nearest whole number?", "kind": "count", "expected": 892, "tolerance": 1, "reference_sql": "SELECT ROUND(AVG(words)) FROM pages"}
+{"id": "c11", "question": "How many pages mention `HTTPException`?", "kind": "count", "expected": 1, "reference_sql": "SELECT COUNT(DISTINCT source) FROM chunks WHERE instr(text, 'HTTPException') > 0"}
+{"id": "c12", "question": "Which pages mention `jsonable_encoder`?", "kind": "set", "expected": ["body-updates.md", "encoder.md", "server-sent-events.md", "stream-json-lines.md", "testing.md"], "reference_sql": "SELECT DISTINCT source FROM chunks WHERE instr(text, 'jsonable_encoder') > 0"}
+{"id": "c13", "question": "Which pages mention `UploadFile`?", "kind": "set", "expected": ["request-files.md", "request-forms-and-files.md"], "reference_sql": "SELECT DISTINCT source FROM chunks WHERE instr(text, 'UploadFile') > 0"}
+{"id": "c14", "question": "Which pages mention `exclude_unset`?", "kind": "set", "expected": ["body-updates.md", "response-model.md", "sql-databases.md"], "reference_sql": "SELECT DISTINCT source FROM chunks WHERE instr(text, 'exclude_unset') > 0"}
+{"id": "c15", "question": "How many sections (headings below the title) does the Testing page have?", "kind": "count", "expected": 8, "reference_sql": "SELECT sections FROM pages WHERE title = 'Testing'"}
