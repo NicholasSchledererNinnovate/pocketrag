@@ -17,7 +17,25 @@ import uuid
 from collections.abc import Iterator
 from typing import Any
 
-from .retrieval import Mode, Retriever
+from .retrieval import Mode, Retriever, reciprocal_rank_fusion
+from .store import Hit, fts_query
+
+SHOW = 5          # hits shown per list in the live view
+SNIPPET = 220     # characters of each passage sent to the live view
+PROMPT_MAX = 12000  # characters of the final prompt sent to the live view
+
+
+def brief(hits: list[Hit], n: int = SHOW) -> list[dict]:
+    return [
+        {
+            "id": h.chunk.id,
+            "source": h.chunk.source,
+            "section": h.chunk.heading,
+            "score": round(float(h.score), 4),
+            "snippet": h.chunk.text[:SNIPPET],
+        }
+        for h in hits[:n]
+    ]
 
 current_rid: contextvars.ContextVar[str | None] = contextvars.ContextVar("rid", default=None)
 
@@ -95,9 +113,15 @@ class _Proxy:
 
 class EmbedderProxy(_Proxy):
     def embed_query(self, text: str):
-        with _Step(self._bus, "embed", model=getattr(self._inner, "name", "")) as extra:
+        name = getattr(self._inner, "name", "")
+        with _Step(self._bus, "embed", model=name, text=text[:500]) as extra:
             vec = self._inner.embed_query(text)
-            extra["dims"] = int(getattr(vec, "shape", [0])[0])
+            values = [round(float(v), 4) for v in vec]
+            extra.update(
+                dims=len(values),
+                vector=values,
+                norm=round(float(sum(v * v for v in values)) ** 0.5, 3),
+            )
             return vec
 
 
@@ -105,13 +129,13 @@ class StoreProxy(_Proxy):
     def dense_search(self, query_vec, k: int):
         with _Step(self._bus, "vector") as extra:
             hits = self._inner.dense_search(query_vec, k)
-            extra["hits"] = len(hits)
+            extra.update(candidates=len(hits), scanned=self._inner.count(), top=brief(hits))
             return hits
 
     def keyword_search(self, query: str, k: int):
-        with _Step(self._bus, "keyword") as extra:
+        with _Step(self._bus, "keyword", query=fts_query(query)) as extra:
             hits = self._inner.keyword_search(query, k)
-            extra["hits"] = len(hits)
+            extra.update(candidates=len(hits), top=brief(hits))
             return hits
 
 
@@ -120,7 +144,11 @@ class LLMProxy(_Proxy):
         bus = self._bus
         chars = sum(len(m.get("content", "")) for m in messages)
         bus.publish("prompt", "start")
-        bus.publish("prompt", "end", ms=0.0, approx_tokens=chars // 4)
+        shown = [
+            {"role": m.get("role", ""), "content": m.get("content", "")[:PROMPT_MAX]}
+            for m in messages
+        ]
+        bus.publish("prompt", "end", ms=0.0, chars=chars, approx_tokens=chars // 4, messages=shown)
         t = time.perf_counter()
         bus.publish("generate", "start", model=getattr(self._inner, "model", ""))
         pieces, first = 0, None
@@ -130,6 +158,7 @@ class LLMProxy(_Proxy):
                     first = round((time.perf_counter() - t) * 1000, 1)
                     bus.publish("generate", "first_token", ms=first)
                 pieces += 1
+                bus.publish("generate", "token", text=piece)
                 yield piece
         except Exception:
             bus.publish("generate", "error", ms=round((time.perf_counter() - t) * 1000, 1))
@@ -149,10 +178,35 @@ class InstrumentedRetriever(Retriever):
         self._bus = bus
 
     def search(self, query: str, k: int = 5, mode: Mode = Mode.hybrid):
-        hits = super().search(query, k, mode)
-        self.publish_fusion(mode, len(hits))
+        if mode is not Mode.hybrid:
+            hits = super().search(query, k, mode)
+            self.publish_fusion(mode, hits, [], [], k)
+            return hits
+        dense = self.store.dense_search(self.embedder.embed_query(query), self.candidates)
+        keyword = self.store.keyword_search(query, self.candidates)
+        t = time.perf_counter()
+        hits = reciprocal_rank_fusion([dense, keyword], k)
+        ms = round((time.perf_counter() - t) * 1000, 2)
+        self.publish_fusion(mode, hits, dense, keyword, k, ms)
         return hits
 
-    def publish_fusion(self, mode: Mode, n: int) -> None:
+    def publish_fusion(self, mode: Mode, hits: list[Hit], dense: list[Hit],
+                       keyword: list[Hit], k: int, ms: float = 0.0) -> None:
+        """Report the fused ranking: where each final passage sat in each list."""
+        d_rank = {h.chunk.id: i for i, h in enumerate(dense, 1)}
+        k_rank = {h.chunk.id: i for i, h in enumerate(keyword, 1)}
+        final = [
+            {**b, "vector_rank": d_rank.get(b["id"]), "keyword_rank": k_rank.get(b["id"])}
+            for b in brief(hits, k)
+        ]
         self._bus.publish("fusion", "start", mode=mode.value)
-        self._bus.publish("fusion", "end", ms=0.0, hits=n)
+        self._bus.publish("fusion", "end", ms=ms, hits=len(hits), k=k, c=60, final=final)
+
+    def publish_trace_fusion(self, mode: Mode, results: list[dict]) -> None:
+        """The /trace endpoint fuses on its own; report its already-ranked results."""
+        final = [
+            {**r, "vector_rank": r.get("dense_rank"), "keyword_rank": r.get("keyword_rank")}
+            for r in results
+        ]
+        self._bus.publish("fusion", "start", mode=mode.value)
+        self._bus.publish("fusion", "end", ms=0.0, hits=len(final), k=len(final), c=60, final=final)

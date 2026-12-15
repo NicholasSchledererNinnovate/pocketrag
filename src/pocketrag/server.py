@@ -203,7 +203,7 @@ def create_app(
                     for event, data in steps:
                         phase = data.get("phase", phase)
                         if phase == "fusion" and event == "phase":
-                            retriever.publish_fusion(req.mode, len(data.get("results", [])))
+                            retriever.publish_trace_fusion(req.mode, data.get("results", []))
                         yield f"event: {event}\ndata: {json.dumps(data)}\n\n"
                         if phase == "generate":
                             break

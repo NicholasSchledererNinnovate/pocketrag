@@ -11,13 +11,14 @@
 :root{
   /* motion: Dynamic Animations tokens */
   --ease-out-soft:cubic-bezier(.2,.8,.2,1);--ease-exit:cubic-bezier(.4,0,1,1);--ease-in-out-soft:cubic-bezier(.45,0,.55,1);
-  --dur-press:120ms;--dur-tint:150ms;--dur-hover:180ms;--dur-chevron:200ms;--dur-open:240ms;--dur-enter:320ms;--dur-pulse:1600ms;--stagger-step:24ms;
+  --dur-press:120ms;--dur-tint:150ms;--dur-hover:180ms;--dur-chevron:200ms;--dur-pane:220ms;--dur-open:240ms;
+  --dur-enter:320ms;--dur-pulse:1600ms;--stagger-step:24ms;
 
   --paper:#f6f4ef;--card:#fffefb;--ink:#22262e;--muted:#8b8f97;--hair:#e4e0d6;--hair-2:#d9d4c8;
   /* light accents, one per layer: interface, retrieval, generation */
-  --app:#7d9be0;--app-tint:#eef2fb;
-  --idx:#74ad8c;--idx-tint:#edf5f0;
-  --mdl:#dc9a6c;--mdl-tint:#fbf1e9;
+  --app:#7d9be0;--app-tint:#eef2fb;--app-ink:#4a64a8;
+  --idx:#74ad8c;--idx-tint:#edf5f0;--idx-ink:#3f7a58;
+  --mdl:#dc9a6c;--mdl-tint:#fbf1e9;--mdl-ink:#a8653a;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--paper);color:var(--ink)}
@@ -26,7 +27,7 @@ body{font:14px/1.5 "Instrument Sans",ui-sans-serif,system-ui,sans-serif;-webkit-
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
 
-header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;padding:28px clamp(20px,4vw,48px) 0}
+header.top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;padding:28px clamp(20px,4vw,48px) 0}
 .brand{font-weight:600;letter-spacing:.01em;font-size:15px}
 .brand span{color:var(--muted);font-weight:400;margin-left:10px}
 .status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
@@ -38,8 +39,93 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px);gap:clamp(16px,3vw,40px);
   align-items:start;padding:8px clamp(12px,3vw,48px) 16px}
 @media (max-width:1080px){main{grid-template-columns:minmax(0,1fr)}}
-.stage{display:flex;justify-content:center}
-svg{width:min(760px,100%);height:auto;overflow:visible}
+
+/* ---- diagram ---------------------------------------------------------------- */
+.dia{position:relative;max-width:1000px;margin:0 auto;width:100%;padding-left:40px}
+.wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.edge{fill:none;stroke:var(--hair-2);stroke-width:1}
+.edge.ret{stroke-dasharray:2 5}
+.glow{fill:none;stroke:var(--c);stroke-width:1.6;opacity:0;transition:opacity var(--dur-hover) var(--ease-exit)}
+.glow.on{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
+.spark{fill:var(--c)}
+
+.layer{border-top:1px solid var(--hair);padding:12px 0 36px}
+.lhead{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:28px;margin-bottom:14px}
+.ltitle{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.ltog{font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid transparent;border-radius:8px;
+  padding:3px 8px;display:inline-flex;gap:6px;align-items:center;cursor:pointer;
+  transition:color var(--dur-tint) var(--ease-out-soft),border-color var(--dur-tint) var(--ease-out-soft),background var(--dur-tint) var(--ease-out-soft)}
+.ltog:hover{color:var(--ink);border-color:var(--hair);background:var(--card)}
+.ltog:focus-visible{outline:2px solid var(--app);outline-offset:2px}
+.ltog svg{width:10px;height:10px;transition:transform var(--dur-chevron) var(--ease-out-soft)}
+.ltog[aria-expanded="true"] svg{transform:rotate(180deg)}
+
+.rows{display:grid;gap:44px;justify-items:center}
+.row{display:flex;gap:80px;justify-content:center;width:100%}
+.grid2{display:grid;grid-template-columns:228px 228px;column-gap:80px;row-gap:62px;justify-content:center}
+.grid2 .c1{grid-column:1}.grid2 .c2{grid-column:2}.grid2 .span{grid-column:1/3;justify-self:center}
+
+.node{width:228px;min-height:58px;padding:10px 14px 10px 28px;position:relative;background:var(--card);
+  border:1px solid var(--hair-2);border-radius:12px;
+  animation:rise var(--dur-enter) var(--ease-out-soft) both;animation-delay:calc(min(var(--i,0),8) * var(--stagger-step));
+  transition:background var(--dur-hover) var(--ease-exit),border-color var(--dur-hover) var(--ease-exit)}
+.node .t{font-size:13.5px;font-weight:500;display:flex;justify-content:space-between;gap:8px}
+.node .ms{font:400 10.5px "IBM Plex Mono",monospace;color:var(--muted);opacity:0;align-self:center;
+  transition:opacity var(--dur-hover) var(--ease-exit)}
+.node .ms.shown{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
+.node .s{font:400 10.5px/1.5 "IBM Plex Mono",monospace;color:var(--muted)}
+.node::before{content:"";position:absolute;left:13px;top:18px;width:6px;height:6px;border-radius:50%;background:var(--c);
+  opacity:0;transition:opacity var(--dur-hover) var(--ease-exit)}
+.node.active{background:var(--t);border-color:var(--c);
+  transition:background var(--dur-open) var(--ease-out-soft),border-color var(--dur-open) var(--ease-out-soft)}
+.node.active::before{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
+.node.visited{border-color:var(--c)}
+.app{--c:var(--app);--t:var(--app-tint);--k:var(--app-ink)}
+.idx{--c:var(--idx);--t:var(--idx-tint);--k:var(--idx-ink)}
+.mdl{--c:var(--mdl);--t:var(--mdl-tint);--k:var(--mdl-ink)}
+
+/* expanded stages: the layer's steps side by side */
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px;width:100%}
+.stages.two{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));max-width:640px;margin:0 auto}
+.stage{width:auto;min-height:0;padding:14px 16px 16px 28px}
+.stage .s{margin-bottom:10px}
+.detail{display:grid;gap:12px;font-size:12.5px;line-height:1.5}
+.detail .muted{color:var(--muted)}
+.detail h4{margin:0 0 4px;font-size:10.5px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--k)}
+.detail p{margin:0}
+.detail .wait{color:var(--muted);font-size:12.5px}
+.fresh{animation:fade var(--dur-pane) var(--ease-out-soft) both}
+.qtext{background:var(--paper);border:1px solid var(--hair);border-radius:8px;padding:7px 10px;font-size:12.5px}
+.steps{margin:0;padding-left:18px;color:var(--muted);display:grid;gap:3px}
+.steps b{color:var(--ink);font-weight:500}
+.vec{width:100%;height:auto;display:block;border-radius:6px;image-rendering:pixelated;background:var(--paper)}
+.legend{display:flex;justify-content:space-between;font:10.5px "IBM Plex Mono",monospace;color:var(--muted)}
+.nums{font:10.5px/1.6 "IBM Plex Mono",monospace;color:var(--muted);overflow-wrap:anywhere}
+.hits{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.hits li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:2px 8px;align-items:baseline}
+.hits .r{font:10.5px "IBM Plex Mono",monospace;color:var(--muted)}
+.hits .sec{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hits .sc{font:10.5px "IBM Plex Mono",monospace;color:var(--k)}
+.hits .src{grid-column:2/4;font:10.5px "IBM Plex Mono",monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hits .bar{grid-column:2/4;height:3px;border-radius:2px;background:var(--hair);overflow:hidden}
+.hits .bar i{display:block;height:100%;background:var(--c);transform-origin:left;
+  animation:grow var(--dur-open) var(--ease-out-soft) both}
+.terms{display:flex;flex-wrap:wrap;gap:4px}
+.terms span{font:10.5px "IBM Plex Mono",monospace;background:var(--paper);border:1px solid var(--hair);border-radius:5px;padding:0 5px}
+table.rrf{width:100%;border-collapse:collapse;font-size:12px}
+table.rrf th{font:500 10px "Instrument Sans",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 0 4px 6px}
+table.rrf th:nth-child(2),table.rrf td:nth-child(2){text-align:left}
+table.rrf td{padding:5px 0 5px 6px;border-top:1px solid var(--hair);text-align:right;font:11px "IBM Plex Mono",monospace;color:var(--muted);vertical-align:top}
+table.rrf td:nth-child(2){font:12px/1.35 "Instrument Sans",sans-serif;color:var(--ink);max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.rrf td:first-child,table.rrf th:first-child{padding-left:0;text-align:left}
+table.rrf td.hi{color:var(--k)}
+.formula{font:11px "IBM Plex Mono",monospace;color:var(--muted)}
+pre.prompt{margin:0;max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:10.5px/1.55 "IBM Plex Mono",monospace;
+  background:var(--paper);border:1px solid var(--hair);border-radius:8px;padding:10px}
+pre.prompt .role{color:var(--k);font-weight:400}
+.stream{white-space:pre-wrap;font-size:12.5px;max-height:220px;overflow:auto}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-family:"IBM Plex Mono",monospace;font-size:11.5px;overflow-wrap:anywhere}
 
 /* chat */
 .chat{position:sticky;top:16px;display:grid;grid-template-rows:auto 1fr auto;
@@ -87,38 +173,6 @@ details.srcs .mono{display:block;font-size:11px;color:var(--muted)}
 .composer button:disabled{opacity:.35;cursor:default}
 .composer button:focus-visible,.sug:focus-visible,details.srcs summary:focus-visible{outline:2px solid var(--app);outline-offset:2px}
 
-/* layers */
-.band rect{fill:none}
-.band text{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;fill:var(--muted)}
-.band line{stroke:var(--hair);stroke-width:1}
-
-/* edges */
-.edge{fill:none;stroke:var(--hair-2);stroke-width:1}
-.edge.ret{stroke-dasharray:2 5}
-.glow{fill:none;stroke:var(--c);stroke-width:1.6;opacity:0;
-  transition:opacity var(--dur-hover) var(--ease-exit)}
-.glow.on{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
-.spark{fill:var(--c)}
-
-/* nodes */
-.node{animation:rise var(--dur-enter) var(--ease-out-soft) both;
-  animation-delay:calc(min(var(--i,0),8) * var(--stagger-step))}
-.node rect{fill:var(--card);stroke:var(--hair-2);stroke-width:1;
-  transition:fill var(--dur-hover) var(--ease-exit),stroke var(--dur-hover) var(--ease-exit)}
-.node .title{font-size:13.5px;font-weight:500;fill:var(--ink)}
-.node .sub{font-size:10.5px;fill:var(--muted)}
-.node .ms{font-size:10.5px;fill:var(--muted);text-anchor:end;opacity:0;
-  transition:opacity var(--dur-hover) var(--ease-exit)}
-.node .ms.shown{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
-.node .pip{fill:var(--c);opacity:0;transition:opacity var(--dur-hover) var(--ease-exit)}
-.node.active rect{fill:var(--t);stroke:var(--c);
-  transition:fill var(--dur-open) var(--ease-out-soft),stroke var(--dur-open) var(--ease-out-soft)}
-.node.active .pip{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
-.node.visited rect{stroke:var(--c)}
-
-.app{--c:var(--app);--t:var(--app-tint)}
-.idx{--c:var(--idx);--t:var(--idx-tint)}
-.mdl{--c:var(--mdl);--t:var(--mdl-tint)}
 
 footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;
   padding:0 clamp(20px,4vw,48px) 24px}
@@ -131,10 +185,12 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:none}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){
   .node,.msg{animation:fade var(--dur-enter) linear both;animation-delay:0s}
-  details.srcs ol{animation:fade var(--dur-open) linear both}
+  details.srcs ol,.fresh{animation:fade var(--dur-open) linear both}
+  .hits .bar i{animation:none}
   .sug:active,.composer button:active{transform:none}
   .dot.live{animation:none}
   .spark{display:none}
@@ -142,20 +198,17 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
 </style>
 </head>
 <body>
-<header>
+<header class="top">
   <div class="brand">AI Architects<span>live system</span></div>
   <div class="status"><span class="dot" id="dot"></span><span id="status">connecting</span></div>
 </header>
 
 <main>
-<div class="stage">
-<svg id="sys" viewBox="0 0 760 960" role="img" aria-labelledby="sys-title">
-  <title id="sys-title">System diagram: a request flows from the client through the API, retrieval and the language model, and the answer streams back.</title>
-  <g id="bands"></g>
-  <g id="edges"></g>
-  <g id="glows"></g>
-  <g id="nodes"></g>
-</svg>
+<div class="dia" id="dia" aria-label="System diagram: a request flows from the client through the API, retrieval and the language model, and the answer streams back.">
+  <svg class="wires" id="wires" aria-hidden="true"><g id="edges"></g><g id="glows"></g></svg>
+  <section class="layer" data-layer="interface"></section>
+  <section class="layer" data-layer="retrieval"></section>
+  <section class="layer" data-layer="generation"></section>
 </div>
 
 <aside class="chat" aria-label="Chat">
@@ -176,6 +229,7 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
     <button id="send" type="submit" disabled>Send</button>
   </form>
 </aside>
+
 </main>
 
 <footer>
@@ -184,152 +238,329 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
 </footer>
 
 <script>
-const NS = 'http://www.w3.org/2000/svg';
-const W = 228, H = 58;
-
-// Layers run top to bottom. y is the band's vertical extent.
-const BANDS = [
-  {label: 'Interface',  y0: 30,  y1: 230},
-  {label: 'Retrieval',  y0: 250, y1: 600},
-  {label: 'Generation', y0: 620, y1: 940},
-];
-
-const NODES = {
-  client:   {x: 380, y: 80,  cls: 'app', title: 'Client',          sub: 'browser · curl · agent'},
-  api:      {x: 380, y: 180, cls: 'app', title: 'API',             sub: 'FastAPI · /ask /search'},
-  embed:    {x: 225, y: 300, cls: 'mdl', title: 'Embed query',     sub: 'nomic-embed-text · Ollama'},
-  vector:   {x: 225, y: 420, cls: 'idx', title: 'Vector search',   sub: 'cosine · SQLite'},
-  keyword:  {x: 535, y: 420, cls: 'idx', title: 'Keyword search',  sub: 'BM25 · SQLite FTS5'},
-  fusion:   {x: 380, y: 540, cls: 'idx', title: 'Fusion',          sub: 'reciprocal rank · top k'},
-  prompt:   {x: 380, y: 670, cls: 'app', title: 'Prompt',          sub: 'question + passages'},
-  generate: {x: 380, y: 780, cls: 'mdl', title: 'Generate',        sub: 'qwen3 4B · Apple GPU'},
-  answer:   {x: 380, y: 890, cls: 'app', title: 'Answer',          sub: 'cited · streamed'},
-};
-
-const bottomOf = n => [NODES[n].x, NODES[n].y + H/2];
-const topOf = n => [NODES[n].x, NODES[n].y - H/2];
-function curve(a, b){
-  const [x1,y1] = bottomOf(a), [x2,y2] = topOf(b), m = (y1+y2)/2;
-  return x1 === x2 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${x1},${m} ${x2},${m} ${x2},${y2}`;
-}
-// Edges: [from, to]. The return path carries the answer back to the client.
-const EDGES = [
-  ['client','api'],['api','embed'],['embed','vector'],['api','keyword'],
-  ['vector','fusion'],['keyword','fusion'],['fusion','prompt'],['prompt','generate'],['generate','answer'],
-];
-const RETURN = (() => {  // runs down the left margin, clear of every node
-  const xa = NODES.answer.x - W/2, ya = NODES.answer.y, xc = NODES.client.x - W/2, yc = NODES.client.y;
-  const L = 56, r = 16;
-  return `M${xa},${ya} H${L+r} Q${L},${ya} ${L},${ya-r} V${yc+r} Q${L},${yc} ${L+r},${yc} H${xc}`;
-})();
-
-const el = (tag, attrs = {}, parent) => {
-  const e = document.createElementNS(NS, tag);
-  for (const [k,v] of Object.entries(attrs)) e.setAttribute(k, v);
-  if (parent) parent.appendChild(e);
-  return e;
-};
-
-// ---- draw ------------------------------------------------------------------
 const $ = id => document.getElementById(id);
-for (const b of BANDS){
-  const g = el('g', {class: 'band'}, $('bands'));
-  el('line', {x1: 24, x2: 736, y1: b.y0, y2: b.y0}, g);
-  const t = el('text', {x: 736, y: b.y0 + 20, 'text-anchor': 'end'}, g); t.textContent = b.label;
-}
-
-const glow = {};
-function addEdge(id, d, cls, colorCls){
-  el('path', {d, class: 'edge' + (cls ? ' ' + cls : '')}, $('edges'));
-  const g = el('g', {class: colorCls}, $('glows'));
-  const p = el('path', {d, class: 'glow'}, g);
-  glow[id] = {path: p, group: g, d};
-}
-for (const [a,b] of EDGES) addEdge(a + '>' + b, curve(a,b), '', NODES[b].cls);
-addEdge('answer>client', RETURN, 'ret', 'app');
-
-const nodeEl = {};
-Object.entries(NODES).forEach(([id, n], i) => {
-  // Position lives on the outer group; the entrance animates the inner one (CSS transform would override it).
-  const pos = el('g', {transform: `translate(${n.x - W/2},${n.y - H/2})`}, $('nodes'));
-  const g = el('g', {class: 'node ' + n.cls, style: `--i:${i}`}, pos);
-  el('rect', {width: W, height: H, rx: 12}, g);
-  el('circle', {class: 'pip', cx: 16, cy: H/2, r: 3}, g);
-  const t = el('text', {class: 'title', x: 28, y: 25}, g); t.textContent = n.title;
-  const s = el('text', {class: 'sub mono', x: 28, y: 42}, g); s.textContent = n.sub;
-  const m = el('text', {class: 'ms mono', x: W - 14, y: 25}, g);
-  nodeEl[id] = {g, ms: m, sub: s, base: n.sub};
-});
-
-// ---- live state --------------------------------------------------------------
+const NS = 'http://www.w3.org/2000/svg';
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = ms => ms == null ? '' : ms < 1 ? '<1 ms' : ms >= 1000 ? (ms/1000).toFixed(1) + ' s' : Math.round(ms) + ' ms';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const requests = new Map();   // rid -> {seen:Set, active:Set, started}
-const INCOMING = {
-  api: ['client>api'], embed: ['api>embed'], vector: ['embed>vector'], keyword: ['api>keyword'],
-  fusion: ['vector>fusion','keyword>fusion'], prompt: ['fusion>prompt'], generate: ['prompt>generate'],
-  answer: ['generate>answer'],
-};
 
-function render(){
+// ---- model of the system --------------------------------------------------------
+const NODES = {
+  client:   {layer: 'interface',  cls: 'app', title: 'Client',         sub: 'browser · curl · agent'},
+  api:      {layer: 'interface',  cls: 'app', title: 'API',            sub: 'FastAPI · /ask /search'},
+  embed:    {layer: 'retrieval',  cls: 'mdl', title: 'Embed query',    sub: 'nomic-embed-text · Ollama'},
+  vector:   {layer: 'retrieval',  cls: 'idx', title: 'Vector search',  sub: 'cosine · SQLite'},
+  keyword:  {layer: 'retrieval',  cls: 'idx', title: 'Keyword search', sub: 'BM25 · SQLite FTS5'},
+  fusion:   {layer: 'retrieval',  cls: 'idx', title: 'Fusion',         sub: 'reciprocal rank · top k'},
+  prompt:   {layer: 'generation', cls: 'app', title: 'Prompt',         sub: 'question + passages'},
+  generate: {layer: 'generation', cls: 'mdl', title: 'Generate',       sub: 'qwen3 4B · Apple GPU'},
+  answer:   {layer: 'generation', cls: 'app', title: 'Answer',         sub: 'cited · streamed'},
+};
+// Each step and the steps that feed it. Edges are drawn between whatever boxes these map to.
+const FEEDS = {api: ['client'], embed: ['api'], vector: ['embed'], keyword: ['api'],
+  fusion: ['vector','keyword'], prompt: ['fusion'], generate: ['prompt'], answer: ['generate']};
+
+const saved = JSON.parse(localStorage.getItem('aa.expanded') || 'null');
+const expanded = saved || {interface: false, retrieval: true, generation: false};
+
+// Which box shows a step: expanded retrieval folds vector + keyword into one "Retrieve" stage.
+const boxOf = n => (expanded.retrieval && (n === 'vector' || n === 'keyword')) ? 'retrieve' : n;
+
+// ---- latest request's data, for the expanded views -------------------------------
+let data = {};          // node -> merged payloads of the latest request
+let genText = '';
+let currentRid = null;
+
+// ---- rendering a layer -----------------------------------------------------------
+const chevron = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function nodeHTML(id, i, extraCls = '', title, sub, body = ''){
+  const n = NODES[id] || {};
+  return `<div class="node ${n.cls || extraCls} ${extraCls}" data-box="${id}" style="--i:${i}">
+    <div class="t"><span>${esc(title || n.title)}</span><span class="ms mono"></span></div>
+    <div class="s">${esc(sub || n.sub)}</div>${body}</div>`;
+}
+
+function renderLayer(layer){
+  const sec = document.querySelector(`[data-layer="${layer}"]`);
+  const open = expanded[layer];
+  const label = {interface: 'Interface', retrieval: 'Retrieval', generation: 'Generation'}[layer];
+  let body;
+  if (layer === 'interface'){
+    body = open
+      ? `<div class="stages two">${stage('client', 0)}${stage('api', 1)}</div>`
+      : `<div class="rows"><div class="row">${nodeHTML('client', 0)}</div><div class="row">${nodeHTML('api', 1)}</div></div>`;
+  } else if (layer === 'retrieval'){
+    body = open
+      ? `<div class="stages">${stage('embed', 2)}${stage('retrieve', 3)}${stage('fusion', 4)}</div>`
+      : `<div class="grid2">
+           <div class="c1">${nodeHTML('embed', 2)}</div>
+           <div class="c1">${nodeHTML('vector', 3)}</div><div class="c2">${nodeHTML('keyword', 4)}</div>
+           <div class="span">${nodeHTML('fusion', 5)}</div></div>`;
+  } else {
+    body = open
+      ? `<div class="stages">${stage('prompt', 6)}${stage('generate', 7)}${stage('answer', 8)}</div>`
+      : `<div class="rows"><div class="row">${nodeHTML('prompt', 6)}</div><div class="row">${nodeHTML('generate', 7)}</div><div class="row">${nodeHTML('answer', 8)}</div></div>`;
+  }
+  sec.innerHTML = `<div class="lhead"><span class="ltitle">${label}</span>
+      <button class="ltog" type="button" aria-expanded="${open}">${open ? 'Collapse' : 'Expand'}${chevron}</button></div>${body}`;
+  sec.querySelector('.ltog').onclick = () => {
+    expanded[layer] = !expanded[layer];
+    localStorage.setItem('aa.expanded', JSON.stringify(expanded));
+    renderAll();
+  };
+}
+
+const STAGES = {
+  client:   {cls: 'app', title: 'Client',      sub: 'where the request comes from'},
+  api:      {cls: 'app', title: 'API',         sub: 'FastAPI · routes and streams'},
+  embed:    {cls: 'mdl', title: '1 · Embed',   sub: 'question → 768 numbers'},
+  retrieve: {cls: 'idx', title: '2 · Retrieve',sub: 'two searches, 30 candidates each'},
+  fusion:   {cls: 'idx', title: '3 · Rerank',  sub: 'fuse the lists · build the prompt'},
+  prompt:   {cls: 'app', title: 'Prompt',      sub: 'what the model is given'},
+  generate: {cls: 'mdl', title: 'Generate',    sub: 'qwen3 4B · Apple GPU'},
+  answer:   {cls: 'app', title: 'Answer',      sub: 'streamed back with citations'},
+};
+function stage(id, i){
+  const s = STAGES[id];
+  return nodeHTML(id, i, 'stage ' + s.cls, s.title, s.sub, `<div class="detail" data-detail="${id}">${detail(id)}</div>`);
+}
+
+function renderAll(){
+  for (const l of ['interface','retrieval','generation']) renderLayer(l);
+  requestAnimationFrame(() => { layoutWires(); paint(); });
+  document.fonts?.ready.then(layoutWires);
+}
+
+function refreshDetail(id){
+  const el = document.querySelector(`[data-detail="${id}"]`);
+  if (!el) return;
+  el.innerHTML = detail(id);
+  el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh');
+  if (id === 'embed') drawVector();
+  requestAnimationFrame(layoutWires);
+}
+
+// ---- what each expanded step shows ----------------------------------------------
+const wait = t => `<p class="wait">${t}</p>`;
+function hitsList(top, cls){
+  if (!top?.length) return '<p class="muted">No matches.</p>';
+  const max = Math.max(...top.map(h => Math.abs(h.score))) || 1;
+  return `<ol class="hits">` + top.map((h, i) => `<li>
+      <span class="r">${i + 1}</span><span class="sec" title="${esc(h.section)}">${esc(h.section || h.source)}</span><span class="sc">${h.score.toFixed(3)}</span>
+      <span class="src">${esc(h.source)}</span>
+      <span class="bar"><i style="width:${Math.max(4, Math.abs(h.score) / max * 100)}%;animation-delay:${i * 24}ms"></i></span></li>`).join('') + `</ol>`;
+}
+
+function detail(id){
+  const d = data;
+  switch (id){
+  case 'client':
+    return d.embed?.text ? `<div><h4>Question</h4><div class="qtext">${esc(d.embed.text)}</div></div>
+      <dl class="kv"><dt>Path</dt><dd>${esc(d.client?.path || '')}</dd><dt>Total</dt><dd>${fmt(d.client?.ms) || 'in flight'}</dd></dl>`
+      : wait('Waiting for a question.');
+  case 'api':
+    return d.api ? `<dl class="kv"><dt>Route</dt><dd>POST ${esc(d.api.path || '')}</dd>
+      <dt>Status</dt><dd>${d.api.status ?? 'streaming'}</dd><dt>Time</dt><dd>${fmt(d.api.ms) || 'in flight'}</dd></dl>
+      <p class="muted">Validates the request, runs retrieval, then streams the answer as Server-Sent Events.</p>` : wait('Waiting for a request.');
+
+  case 'embed': {
+    const e = d.embed;
+    if (!e) return wait('Ask a question to see it turned into numbers.');
+    if (!e.vector) return `<div><h4>Question</h4><div class="qtext">${esc(e.text)}</div></div>${wait('Embedding…')}`;
+    const v = e.vector, head = v.slice(0, 6).map(x => x.toFixed(3)).join(', ');
+    return `<div><h4>Question</h4><div class="qtext">${esc(e.text)}</div></div>
+      <ol class="steps"><li>Sent to <b>${esc(e.model.replace(/^ollama:/, ''))}</b> on the GPU</li>
+        <li>Returned <b>${e.dims}</b> numbers in <b>${fmt(e.ms)}</b></li>
+        <li>Scaled to length <b>${e.norm.toFixed(3)}</b> so only direction counts</li></ol>
+      <div><h4>The vector</h4><canvas class="vec" id="vec" width="32" height="${Math.ceil(v.length / 32)}" aria-label="Heatmap of the ${e.dims} vector values"></canvas>
+        <div class="legend"><span>negative</span><span>one square per dimension</span><span>positive</span></div></div>
+      <p class="nums">[${head}, … ${v.length - 6} more]</p>
+      <p class="muted">Questions with similar meaning get similar vectors, so the next step compares numbers, not words.</p>`;
+  }
+  case 'retrieve': {
+    const v = d.vector, k = d.keyword;
+    if (!v && !k) return wait('Searches run once the question is embedded.');
+    const terms = (k?.query || '').match(/"([^"]+)"/g)?.map(t => t.slice(1, -1)) || [];
+    return `<div><h4>Vector search · cosine</h4>
+        ${v ? `<p class="muted">Compared with all ${v.scanned} passages; kept the ${v.candidates} closest.</p>${hitsList(v.top)}` : wait('Searching…')}</div>
+      <div><h4>Keyword search · BM25</h4>
+        ${k ? `<div class="terms">${terms.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+          <p class="muted">Ranked passages by how often and how rarely these words appear; kept ${k.candidates}.</p>${hitsList(k.top)}` : wait('Searching…')}</div>`;
+  }
+  case 'fusion': {
+    const f = d.fusion, p = d.prompt;
+    if (!f) return wait('Fuses both lists once the searches finish.');
+    const rows = f.final.map((r, i) => {
+      const rv = r.vector_rank, rk = r.keyword_rank;
+      return `<tr><td>${i + 1}</td><td title="${esc(r.source)} · ${esc(r.section)}">${esc(r.section || r.source)}</td>
+        <td class="${rv ? 'hi' : ''}">${rv ?? '–'}</td><td class="${rk ? 'hi' : ''}">${rk ?? '–'}</td><td>${r.score.toFixed(4)}</td></tr>`;
+    }).join('');
+    const prompt = p?.messages ? p.messages.map(m => `<span class="role">${esc(m.role)}</span>\n${esc(m.content)}`).join('\n\n') : '';
+    return `<div><h4>Fusion</h4><p class="formula">score = Σ 1 / (${f.c} + rank)</p>
+        <table class="rrf"><thead><tr><th>#</th><th>Passage</th><th>Vec</th><th>Key</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>
+        <p class="muted">Passages high in both lists win. The top ${f.k} go to the model.</p></div>
+      <div><h4>Final prompt${p ? ' · ~' + p.approx_tokens + ' tokens' : ''}</h4>
+        ${p ? `<pre class="prompt">${prompt}</pre>` : wait('Building…')}</div>`;
+  }
+  case 'prompt': {
+    const p = d.prompt;
+    return p ? `<dl class="kv"><dt>Size</dt><dd>${p.chars} chars · ~${p.approx_tokens} tokens</dd><dt>Passages</dt><dd>${d.fusion?.k ?? '–'}</dd></dl>
+      <p class="muted">A fixed instruction to answer only from the passages and cite them, then the passages, then the question.</p>` : wait('Waiting for retrieval.');
+  }
+  case 'generate': {
+    const g = d.generate;
+    if (!g) return wait('Waiting for the prompt.');
+    const tps = g.ms && g.pieces ? (g.pieces / (g.ms / 1000)).toFixed(1) : null;
+    return `<dl class="kv"><dt>First token</dt><dd>${fmt(g.first_ms) || '…'}</dd>
+      <dt>Tokens</dt><dd>${g.pieces ?? '…'}${tps ? ' · ' + tps + '/s' : ''}</dd></dl>
+      <div class="stream" id="stream">${esc(genText)}</div>`;
+  }
+  case 'answer':
+    return d.answer ? `<dl class="kv"><dt>Tokens</dt><dd>${d.answer.pieces}</dd><dt>Total</dt><dd>${fmt(d.client?.ms) || '…'}</dd></dl>
+      <p class="muted">Streamed to the client token by token; [n] markers point at the passages.</p>` : wait('Waiting for the model.');
+  }
+  return '';
+}
+
+function drawVector(){
+  const c = $('vec'), v = data.embed?.vector;
+  if (!c || !v) return;
+  const ctx = c.getContext('2d'), max = Math.max(...v.map(Math.abs)) || 1;
+  const pos = [220, 154, 108], neg = [125, 155, 224], paper = [246, 244, 239];
+  v.forEach((x, i) => {
+    const a = Math.min(1, Math.abs(x) / max) ** 0.7, col = x >= 0 ? pos : neg;
+    const rgb = col.map((ch, j) => Math.round(paper[j] + (ch - paper[j]) * a));
+    ctx.fillStyle = `rgb(${rgb})`; ctx.fillRect(i % 32, Math.floor(i / 32), 1, 1);
+  });
+  c.style.aspectRatio = `32 / ${c.height}`;
+}
+
+// ---- wires ------------------------------------------------------------------------
+const dia = $('dia'), wires = $('wires');
+let edgeEls = {};
+function boxEl(id){ return dia.querySelector(`[data-box="${id}"]`); }
+function rectOf(el){ // relative to the diagram, ignoring entrance transforms
+  let x = 0, y = 0, e = el;
+  while (e && e !== dia){ x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+  return {x, y, w: el.offsetWidth, h: el.offsetHeight};
+}
+function edgePath(a, b){
+  const A = rectOf(a), B = rectOf(b);
+  if (B.y >= A.y + A.h - 4){ // below: bottom centre to top centre
+    const x1 = A.x + A.w/2, y1 = A.y + A.h, x2 = B.x + B.w/2, y2 = B.y, m = (y1 + y2)/2;
+    return Math.abs(x1 - x2) < 1 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${x1},${m} ${x2},${m} ${x2},${y2}`;
+  }
+  const left = B.x >= A.x; // beside: side to side, at the top band of the cards
+  const y1 = A.y + 22, y2 = B.y + 22;
+  const x1 = left ? A.x + A.w : A.x, x2 = left ? B.x : B.x + B.w, m = (x1 + x2)/2;
+  return `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`;
+}
+function edgeList(){
+  const set = new Map();
+  for (const [to, froms] of Object.entries(FEEDS)) for (const f of froms){
+    const a = boxOf(f), b = boxOf(to);
+    if (a !== b) set.set(a + '>' + b, [a, b, NODES[to].cls]);
+  }
+  return [...set.values()];
+}
+function layoutWires(){
+  wires.setAttribute('width', dia.offsetWidth); wires.setAttribute('height', dia.offsetHeight);
+  $('edges').innerHTML = ''; $('glows').innerHTML = ''; edgeEls = {};
+  const add = (id, d, cls, color) => {
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'edge ' + cls); $('edges').appendChild(p);
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('class', color); $('glows').appendChild(g);
+    const gl = document.createElementNS(NS, 'path'); gl.setAttribute('d', d); gl.setAttribute('class', 'glow'); g.appendChild(gl);
+    edgeEls[id] = {glow: gl, group: g, d};
+  };
+  for (const [a, b, cls] of edgeList()){
+    const A = boxEl(a), B = boxEl(b); if (A && B) add(a + '>' + b, edgePath(A, B), '', cls);
+  }
+  const ans = boxEl('answer'), cli = boxEl('client');
+  if (ans && cli){
+    const A = rectOf(ans), C = rectOf(cli), L = 8, r = 14;
+    const xa = A.x + A.w/2, ya = A.y + A.h, yd = ya + 18, yc = C.y + C.h/2;
+    add('answer>client', `M${xa},${ya} V${yd - r} Q${xa},${yd} ${xa - r},${yd} H${L + r} Q${L},${yd} ${L},${yd - r} V${yc + r} Q${L},${yc} ${L + r},${yc} H${C.x}`, 'ret', 'app');
+  }
+  paint();
+}
+new ResizeObserver(() => layoutWires()).observe(dia);
+
+// ---- live state ------------------------------------------------------------------
+const requests = new Map(); // rid -> {seen, active, lit:Set('a>b' raw), path}
+function paint(){
   const active = new Set(), seen = new Set(), lit = new Set();
   for (const r of requests.values()){
-    r.active.forEach(n => active.add(n));
-    r.seen.forEach(n => seen.add(n));
-    r.lit.forEach(e => lit.add(e));
+    r.active.forEach(n => active.add(boxOf(n)));
+    r.seen.forEach(n => seen.add(boxOf(n)));
+    r.lit.forEach(e => { const [a, b] = e.split('>'); if (e === 'answer>client') lit.add(e); else if (boxOf(a) !== boxOf(b)) lit.add(boxOf(a) + '>' + boxOf(b)); });
   }
-  for (const [id, n] of Object.entries(nodeEl)){
-    n.g.classList.toggle('active', active.has(id));
-    n.g.classList.toggle('visited', seen.has(id) && !active.has(id));
-  }
-  for (const [id, g] of Object.entries(glow)) g.path.classList.toggle('on', lit.has(id));
+  dia.querySelectorAll('[data-box]').forEach(el => {
+    const id = el.dataset.box;
+    el.classList.toggle('active', active.has(id));
+    el.classList.toggle('visited', seen.has(id) && !active.has(id));
+  });
+  for (const [id, e] of Object.entries(edgeEls)) e.glow.classList.toggle('on', lit.has(id));
 }
-
-function spark(id){
+function spark(raw){
   if (reduce) return;
-  const g = glow[id]; if (!g) return;
-  const c = el('circle', {class: 'spark', r: 2.6}, g.group);
-  const a = el('animateMotion', {dur: '0.32s', path: g.d, fill: 'freeze', begin: 'indefinite',
-    calcMode: 'spline', keyTimes: '0;1', keySplines: '.2 .8 .2 1'}, c);
-  a.beginElement();
-  setTimeout(() => c.remove(), 420);
+  let id = raw;
+  if (raw !== 'answer>client'){ const [a, b] = raw.split('>'); if (boxOf(a) === boxOf(b)) return; id = boxOf(a) + '>' + boxOf(b); }
+  const e = edgeEls[id]; if (!e) return;
+  const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 2.6); c.setAttribute('class', 'spark'); e.group.appendChild(c);
+  const m = document.createElementNS(NS, 'animateMotion');
+  for (const [k, v] of Object.entries({dur: '0.32s', path: e.d, fill: 'freeze', begin: 'indefinite', calcMode: 'spline', keyTimes: '0;1', keySplines: '.2 .8 .2 1'})) m.setAttribute(k, v);
+  c.appendChild(m); m.beginElement(); setTimeout(() => c.remove(), 420);
+}
+function setMs(node, ms, err){
+  const el = boxEl(boxOf(node)); if (!el) return;
+  const m = el.querySelector('.ms'); if (!m) return;
+  m.textContent = err ? 'error' : fmt(ms); m.classList.add('shown');
 }
 
-function light(r, node){
-  for (const e of INCOMING[node] || []){
-    const from = e.split('>')[0];
-    if (r.seen.has(from)){ r.lit.add(e); spark(e); }
-  }
-}
-
-const fmt = ms => ms == null ? '' : ms < 1 ? '<1 ms' : ms >= 1000 ? (ms/1000).toFixed(1) + ' s' : Math.round(ms) + ' ms';
+const DETAIL_OF = {client: ['client'], api: ['api'], embed: ['embed', 'client'], vector: ['retrieve'], keyword: ['retrieve'],
+  fusion: ['fusion'], prompt: ['fusion', 'prompt'], generate: ['generate'], answer: ['answer', 'client']};
 
 function onEvent(ev){
   let r = requests.get(ev.rid);
   if (!r){ r = {seen: new Set(), active: new Set(), lit: new Set(), path: ev.path}; requests.set(ev.rid, r); }
-  const n = nodeEl[ev.node];
+  if (ev.node === 'client' && ev.state === 'start'){ // a new request becomes the one the expanded views follow
+    currentRid = ev.rid; data = {}; genText = '';
+    ['client','api','embed','retrieve','fusion','prompt','generate','answer'].forEach(refreshDetail);
+    dia.querySelectorAll('.ms').forEach(m => m.classList.remove('shown'));
+  }
+  const mine = ev.rid === currentRid;
+
+  if (ev.state === 'token'){
+    if (mine){ genText += ev.text; const s = $('stream'); if (s){ s.textContent = genText; s.scrollTop = s.scrollHeight; } }
+    return;
+  }
+  if (mine){
+    const {rid, node, state, t, ...rest} = ev;
+    if (node === 'generate' && state === 'first_token') rest.first_ms = rest.ms, delete rest.ms;
+    data[node] = Object.assign(data[node] || {}, rest);
+  }
+
   if (ev.state === 'start'){
-    if (ev.node !== 'client') light(r, ev.node);
+    for (const f of FEEDS[ev.node] || []) if (r.seen.has(f)){ r.lit.add(f + '>' + ev.node); spark(f + '>' + ev.node); }
     r.active.add(ev.node); r.seen.add(ev.node);
     if (ev.path) r.path = ev.path;
-    if (n){ n.ms.classList.remove('shown'); }
   } else if (ev.state === 'first_token'){
-    if (n) n.sub.textContent = 'streaming · first token ' + fmt(ev.ms);
-  } else { // end | error
+    if (mine) refreshDetail('generate');
+    return;
+  } else {
     r.active.delete(ev.node);
-    if (n && ev.ms != null && ev.node !== 'client'){
-      n.ms.textContent = ev.state === 'error' ? 'error' : fmt(ev.ms);
-      n.ms.classList.add('shown');
-    }
-    if (ev.node === 'generate' && n) n.sub.textContent = ev.pieces ? ev.pieces + ' tokens · Apple GPU' : n.base;
+    if (ev.node !== 'client') setMs(ev.node, ev.ms, ev.state === 'error');
     if (ev.node === 'client'){
       r.lit.add('answer>client'); spark('answer>client');
       const last = $('last');
       last.textContent = (ev.state === 'error' ? 'Failed · ' : 'Request ') + ev.rid + ' · ' + (r.path || '') + ' · ' + fmt(ev.ms);
-      last.style.animation = 'none'; last.offsetWidth; last.style.animation = '';
-      setTimeout(() => { requests.delete(ev.rid); render(); }, 1600);
+      last.style.animation = 'none'; void last.offsetWidth; last.style.animation = '';
+      setTimeout(() => { requests.delete(ev.rid); paint(); }, 1600);
     }
   }
-  render();
+  if (mine && ev.state !== 'start' || mine && ['embed','client','api'].includes(ev.node)) (DETAIL_OF[ev.node] || []).forEach(refreshDetail);
+  paint();
 }
 
 // ---- connection + health -----------------------------------------------------
@@ -344,16 +575,14 @@ async function health(){
     const [i, r] = await Promise.all([fetch('/info').then(x => x.json()), fetch('/ready')]);
     $('dot').className = 'dot live ' + (r.ok ? 'ok' : 'bad');
     $('status').textContent = (r.ok ? 'Ready' : 'Not ready') + ' · ' + i.chat_model.replace(/-q\d.*$/, '');
-    const g = nodeEl.generate; g.base = i.chat_model.replace(/-instruct.*$/, '') + ' · Apple GPU';
-    if (!g.sub.textContent.startsWith('streaming')) g.sub.textContent = g.base;
   } catch { $('dot').className = 'dot bad'; $('status').textContent = 'server unreachable'; }
 }
+renderAll();
 connect();
 setInterval(health, 30000);
 
 // ---- chat --------------------------------------------------------------------
 const thread = $('thread'), q = $('q'), send = $('send');
-const esc = t => t.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const withCites = (t, streaming) => esc(streaming ? t.replace(/\[\d*$/, '') : t)
   .replace(/`([^`\n]+)`/g, '<code>$1</code>')
   .replace(/\[(\d+)\]/g, '<span class="cite">$1</span>');
@@ -414,6 +643,7 @@ async function ask(question){
     busy = false; send.disabled = !q.value.trim(); toBottom(); q.focus();
   }
 }
+
 </script>
 </body>
 </html>
