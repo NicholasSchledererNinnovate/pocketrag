@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Architects · system</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%23f6f4ef%22/%3E%3Ccircle cx=%228%22 cy=%228%22 r=%223%22 fill=%22%236e8fd6%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* motion: Dynamic Animations tokens */
+  --ease-out-soft:cubic-bezier(.2,.8,.2,1);--ease-exit:cubic-bezier(.4,0,1,1);--ease-in-out-soft:cubic-bezier(.45,0,.55,1);
+  --dur-hover:180ms;--dur-open:240ms;--dur-enter:320ms;--dur-pulse:1600ms;--stagger-step:24ms;
+
+  --paper:#f6f4ef;--card:#fffefb;--ink:#22262e;--muted:#8b8f97;--hair:#e4e0d6;--hair-2:#d9d4c8;
+  /* light accents, one per layer: interface, retrieval, generation */
+  --app:#7d9be0;--app-tint:#eef2fb;
+  --idx:#74ad8c;--idx-tint:#edf5f0;
+  --mdl:#dc9a6c;--mdl-tint:#fbf1e9;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink)}
+body{font:14px/1.5 "Instrument Sans",ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+  display:grid;grid-template-rows:auto 1fr auto;min-height:100vh}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;padding:28px clamp(20px,4vw,48px) 0}
+.brand{font-weight:600;letter-spacing:.01em;font-size:15px}
+.brand span{color:var(--muted);font-weight:400;margin-left:10px}
+.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--hair-2)}
+.dot.ok{background:var(--idx)}
+.dot.live{animation:pulse var(--dur-pulse) var(--ease-in-out-soft) infinite}
+.dot.bad{background:var(--mdl)}
+
+main{display:flex;justify-content:center;align-items:flex-start;padding:8px clamp(12px,3vw,40px)}
+svg{width:min(760px,100%);height:auto;overflow:visible}
+
+/* layers */
+.band rect{fill:none}
+.band text{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;fill:var(--muted)}
+.band line{stroke:var(--hair);stroke-width:1}
+
+/* edges */
+.edge{fill:none;stroke:var(--hair-2);stroke-width:1}
+.edge.ret{stroke-dasharray:2 5}
+.glow{fill:none;stroke:var(--c);stroke-width:1.6;opacity:0;
+  transition:opacity var(--dur-hover) var(--ease-exit)}
+.glow.on{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
+.spark{fill:var(--c)}
+
+/* nodes */
+.node{animation:rise var(--dur-enter) var(--ease-out-soft) both;
+  animation-delay:calc(min(var(--i,0),8) * var(--stagger-step))}
+.node rect{fill:var(--card);stroke:var(--hair-2);stroke-width:1;
+  transition:fill var(--dur-hover) var(--ease-exit),stroke var(--dur-hover) var(--ease-exit)}
+.node .title{font-size:13.5px;font-weight:500;fill:var(--ink)}
+.node .sub{font-size:10.5px;fill:var(--muted)}
+.node .ms{font-size:10.5px;fill:var(--muted);text-anchor:end;opacity:0;
+  transition:opacity var(--dur-hover) var(--ease-exit)}
+.node .ms.shown{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
+.node .pip{fill:var(--c);opacity:0;transition:opacity var(--dur-hover) var(--ease-exit)}
+.node.active rect{fill:var(--t);stroke:var(--c);
+  transition:fill var(--dur-open) var(--ease-out-soft),stroke var(--dur-open) var(--ease-out-soft)}
+.node.active .pip{opacity:1;transition:opacity var(--dur-open) var(--ease-out-soft)}
+.node.visited rect{stroke:var(--c)}
+
+.app{--c:var(--app);--t:var(--app-tint)}
+.idx{--c:var(--idx);--t:var(--idx-tint)}
+.mdl{--c:var(--mdl);--t:var(--mdl-tint)}
+
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;
+  padding:0 clamp(20px,4vw,48px) 24px}
+footer a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--hair-2);
+  transition:color var(--dur-hover) var(--ease-out-soft),border-color var(--dur-hover) var(--ease-out-soft)}
+footer a:hover{color:var(--ink);border-color:var(--ink)}
+footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-radius:2px}
+#last{animation:fade var(--dur-open) var(--ease-out-soft) both}
+
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){
+  .node{animation:fade var(--dur-enter) linear both;animation-delay:0s}
+  .dot.live{animation:none}
+  .spark{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">AI Architects<span>live system</span></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="status">connecting</span></div>
+</header>
+
+<main>
+<svg id="sys" viewBox="0 0 760 960" role="img" aria-labelledby="sys-title">
+  <title id="sys-title">System diagram: a request flows from the client through the API, retrieval and the language model, and the answer streams back.</title>
+  <g id="bands"></g>
+  <g id="edges"></g>
+  <g id="glows"></g>
+  <g id="nodes"></g>
+</svg>
+</main>
+
+<footer>
+  <span id="last" aria-live="polite">Waiting for requests</span>
+  <a href="/console">Open console</a>
+</footer>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const W = 228, H = 58;
+
+// Layers run top to bottom. y is the band's vertical extent.
+const BANDS = [
+  {label: 'Interface',  y0: 30,  y1: 230},
+  {label: 'Retrieval',  y0: 250, y1: 600},
+  {label: 'Generation', y0: 620, y1: 940},
+];
+
+const NODES = {
+  client:   {x: 380, y: 80,  cls: 'app', title: 'Client',          sub: 'browser · curl · agent'},
+  api:      {x: 380, y: 180, cls: 'app', title: 'API',             sub: 'FastAPI · /ask /search'},
+  embed:    {x: 225, y: 300, cls: 'mdl', title: 'Embed query',     sub: 'nomic-embed-text · Ollama'},
+  vector:   {x: 225, y: 420, cls: 'idx', title: 'Vector search',   sub: 'cosine · SQLite'},
+  keyword:  {x: 535, y: 420, cls: 'idx', title: 'Keyword search',  sub: 'BM25 · SQLite FTS5'},
+  fusion:   {x: 380, y: 540, cls: 'idx', title: 'Fusion',          sub: 'reciprocal rank · top k'},
+  prompt:   {x: 380, y: 670, cls: 'app', title: 'Prompt',          sub: 'question + passages'},
+  generate: {x: 380, y: 780, cls: 'mdl', title: 'Generate',        sub: 'qwen3 4B · Apple GPU'},
+  answer:   {x: 380, y: 890, cls: 'app', title: 'Answer',          sub: 'cited · streamed'},
+};
+
+const bot = n => [NODES[n].x, NODES[n].y + H/2];
+const top = n => [NODES[n].x, NODES[n].y - H/2];
+function curve(a, b){
+  const [x1,y1] = bot(a), [x2,y2] = top(b), m = (y1+y2)/2;
+  return x1 === x2 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${x1},${m} ${x2},${m} ${x2},${y2}`;
+}
+// Edges: [from, to]. The return path carries the answer back to the client.
+const EDGES = [
+  ['client','api'],['api','embed'],['embed','vector'],['api','keyword'],
+  ['vector','fusion'],['keyword','fusion'],['fusion','prompt'],['prompt','generate'],['generate','answer'],
+];
+const RETURN = (() => {
+  const xa = NODES.answer.x - W/2, ya = NODES.answer.y, xc = NODES.client.x - W/2, yc = NODES.client.y;
+  return `M${xa},${ya} C${xa-150},${ya} ${xc-150},${yc} ${xc},${yc}`;
+})();
+
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k,v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+
+// ---- draw ------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+for (const b of BANDS){
+  const g = el('g', {class: 'band'}, $('bands'));
+  el('line', {x1: 24, x2: 736, y1: b.y0, y2: b.y0}, g);
+  const t = el('text', {x: 24, y: b.y0 + 20}, g); t.textContent = b.label;
+}
+
+const glow = {};
+function addEdge(id, d, cls, colorCls){
+  el('path', {d, class: 'edge' + (cls ? ' ' + cls : '')}, $('edges'));
+  const g = el('g', {class: colorCls}, $('glows'));
+  const p = el('path', {d, class: 'glow'}, g);
+  glow[id] = {path: p, group: g, d};
+}
+for (const [a,b] of EDGES) addEdge(a + '>' + b, curve(a,b), '', NODES[b].cls);
+addEdge('answer>client', RETURN, 'ret', 'app');
+
+const nodeEl = {};
+Object.entries(NODES).forEach(([id, n], i) => {
+  const g = el('g', {class: 'node ' + n.cls, style: `--i:${i}`, transform: `translate(${n.x - W/2},${n.y - H/2})`}, $('nodes'));
+  el('rect', {width: W, height: H, rx: 12}, g);
+  el('circle', {class: 'pip', cx: 16, cy: H/2, r: 3}, g);
+  const t = el('text', {class: 'title', x: 28, y: 25}, g); t.textContent = n.title;
+  const s = el('text', {class: 'sub mono', x: 28, y: 42}, g); s.textContent = n.sub;
+  const m = el('text', {class: 'ms mono', x: W - 14, y: 25}, g);
+  nodeEl[id] = {g, ms: m, sub: s, base: n.sub};
+});
+
+// ---- live state --------------------------------------------------------------
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const requests = new Map();   // rid -> {seen:Set, active:Set, started}
+const INCOMING = {
+  api: ['client>api'], embed: ['api>embed'], vector: ['embed>vector'], keyword: ['api>keyword'],
+  fusion: ['vector>fusion','keyword>fusion'], prompt: ['fusion>prompt'], generate: ['prompt>generate'],
+  answer: ['generate>answer'],
+};
+
+function render(){
+  const active = new Set(), seen = new Set(), lit = new Set();
+  for (const r of requests.values()){
+    r.active.forEach(n => active.add(n));
+    r.seen.forEach(n => seen.add(n));
+    r.lit.forEach(e => lit.add(e));
+  }
+  for (const [id, n] of Object.entries(nodeEl)){
+    n.g.classList.toggle('active', active.has(id));
+    n.g.classList.toggle('visited', seen.has(id) && !active.has(id));
+  }
+  for (const [id, g] of Object.entries(glow)) g.path.classList.toggle('on', lit.has(id));
+}
+
+function spark(id){
+  if (reduce) return;
+  const g = glow[id]; if (!g) return;
+  const c = el('circle', {class: 'spark', r: 2.6}, g.group);
+  const a = el('animateMotion', {dur: '0.32s', path: g.d, fill: 'freeze', begin: 'indefinite',
+    calcMode: 'spline', keyTimes: '0;1', keySplines: '.2 .8 .2 1'}, c);
+  a.beginElement();
+  setTimeout(() => c.remove(), 420);
+}
+
+function light(r, node){
+  for (const e of INCOMING[node] || []){
+    const from = e.split('>')[0];
+    if (r.seen.has(from)){ r.lit.add(e); spark(e); }
+  }
+}
+
+const fmt = ms => ms == null ? '' : ms >= 1000 ? (ms/1000).toFixed(1) + ' s' : Math.round(ms) + ' ms';
+
+function onEvent(ev){
+  let r = requests.get(ev.rid);
+  if (!r){ r = {seen: new Set(), active: new Set(), lit: new Set(), path: ev.path}; requests.set(ev.rid, r); }
+  const n = nodeEl[ev.node];
+  if (ev.state === 'start'){
+    if (ev.node !== 'client') light(r, ev.node);
+    r.active.add(ev.node); r.seen.add(ev.node);
+    if (ev.path) r.path = ev.path;
+    if (n){ n.ms.classList.remove('shown'); }
+  } else if (ev.state === 'first_token'){
+    if (n) n.sub.textContent = 'streaming · first token ' + fmt(ev.ms);
+  } else { // end | error
+    r.active.delete(ev.node);
+    if (n && ev.ms != null && ev.node !== 'client'){
+      n.ms.textContent = ev.state === 'error' ? 'error' : fmt(ev.ms);
+      n.ms.classList.add('shown');
+    }
+    if (ev.node === 'generate' && n) n.sub.textContent = n.base + (ev.pieces ? ' · ' + ev.pieces + ' tokens' : '');
+    if (ev.node === 'client'){
+      r.lit.add('answer>client'); spark('answer>client');
+      const last = $('last');
+      last.textContent = (ev.state === 'error' ? 'Failed · ' : 'Request ') + ev.rid + ' · ' + (r.path || '') + ' · ' + fmt(ev.ms);
+      last.style.animation = 'none'; last.offsetWidth; last.style.animation = '';
+      setTimeout(() => { requests.delete(ev.rid); render(); }, 1600);
+    }
+  }
+  render();
+}
+
+// ---- connection + health -----------------------------------------------------
+function connect(){
+  const es = new EventSource('/events');
+  es.onopen = () => { $('dot').classList.add('live'); health(); };
+  es.onmessage = m => onEvent(JSON.parse(m.data));
+  es.onerror = () => { $('dot').className = 'dot bad'; $('status').textContent = 'reconnecting'; };
+}
+async function health(){
+  try {
+    const [i, r] = await Promise.all([fetch('/info').then(x => x.json()), fetch('/ready')]);
+    $('dot').className = 'dot live ' + (r.ok ? 'ok' : 'bad');
+    $('status').textContent = (r.ok ? 'Ready' : 'Not ready') + ' · ' + i.chat_model;
+    const g = nodeEl.generate; g.base = i.chat_model.replace(/-instruct.*$/, '') + ' · Apple GPU';
+    if (!g.sub.textContent.startsWith('streaming')) g.sub.textContent = g.base;
+  } catch { $('dot').className = 'dot bad'; $('status').textContent = 'server unreachable'; }
+}
+connect();
+setInterval(health, 30000);
+</script>
+</body>
+</html>

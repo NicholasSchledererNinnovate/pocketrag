@@ -5,12 +5,15 @@ Endpoints
   GET  /ready    readiness: index has chunks and Ollama answers (503 otherwise)
   GET  /search   retrieval only, no LLM
   POST /ask      answer with citations; `"stream": true` returns Server-Sent Events
-  POST /trace    the same pipeline as SSE, one event per phase with timings (powers the UI)
-  GET  /         the web UI
+  POST /trace    the same pipeline as SSE, one event per phase with timings (powers the console)
+  GET  /events   live Server-Sent Events: which part of the system each request is in
+  GET  /         the live system diagram
+  GET  /console  the ask-and-inspect console
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import threading
@@ -26,6 +29,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .config import Settings
 from .embeddings import build_embedder
+from .events import EventBus, InstrumentedRetriever, LLMProxy, current_rid, new_rid
 from .llm import OllamaChat
 from .pipeline import RAG, ChatModel, cited_indices
 from .retrieval import Mode, Retriever
@@ -48,6 +52,25 @@ class TraceRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     k: int = Field(5, ge=1, le=20)
     mode: Mode = Mode.hybrid
+
+
+TRACKED = {"/ask", "/search", "/trace"}
+
+
+async def _report_when_sent(body, bus: EventBus, rid: str, start: float, status: int):
+    """Pass the response through, then report the request finished (streams included)."""
+    ok = status < 400
+    try:
+        async for chunk in body:
+            yield chunk
+    except Exception:
+        ok = False
+        raise
+    finally:
+        ms = round((time.perf_counter() - start) * 1000, 1)
+        state = "end" if ok else "error"
+        bus.publish("api", state, rid=rid, ms=ms, status=status)
+        bus.publish("client", state, rid=rid, ms=ms, status=status)
 
 
 def _source(i: int, hit: Hit) -> dict:
@@ -73,14 +96,28 @@ def create_app(
         store.check_embedder(embedder.name)
         retriever = Retriever(store, embedder)
     llm = llm or OllamaChat(s.chat_model, s.ollama_url, s.num_ctx)
+    bus = EventBus()
+    retriever = InstrumentedRetriever(retriever, bus)
+    llm = LLMProxy(llm, bus)
     lock = threading.Lock()  # one SQLite connection: serialise retrieval
 
     app = FastAPI(title="pocketrag", version=__version__)
+    app.state.bus = bus
 
     @app.middleware("http")
     async def access_log(request: Request, call_next):
         start = time.perf_counter()
+        path = request.url.path
+        if path in TRACKED:
+            rid = new_rid()
+            current_rid.set(rid)
+            bus.publish("client", "start", rid=rid, path=path)
+            bus.publish("api", "start", rid=rid, path=path)
         response = await call_next(request)
+        if path in TRACKED:
+            response.body_iterator = _report_when_sent(
+                response.body_iterator, bus, rid, start, response.status_code
+            )
         log.info(
             json.dumps(
                 {
@@ -165,6 +202,8 @@ def create_app(
                     steps = trace(req.question, retriever, llm, req.k, req.mode)
                     for event, data in steps:
                         phase = data.get("phase", phase)
+                        if phase == "fusion" and event == "phase":
+                            retriever.publish_fusion(req.mode, len(data.get("results", [])))
                         yield f"event: {event}\ndata: {json.dumps(data)}\n\n"
                         if phase == "generate":
                             break
@@ -177,8 +216,31 @@ def create_app(
         return StreamingResponse(events(), media_type="text/event-stream")
 
     @app.get("/", include_in_schema=False)
-    def ui() -> FileResponse:
+    def diagram() -> FileResponse:
+        return FileResponse(STATIC / "diagram.html")
+
+    @app.get("/console", include_in_schema=False)
+    def console() -> FileResponse:
         return FileResponse(STATIC / "index.html")
+
+    @app.get("/events")
+    async def events(request: Request) -> StreamingResponse:
+        q = bus.subscribe()
+
+        async def stream():
+            try:
+                yield "retry: 2000\n\n"
+                while not await request.is_disconnected():
+                    try:
+                        ev = await asyncio.wait_for(q.get(), timeout=15)
+                        yield f"data: {json.dumps(ev)}\n\n"
+                    except asyncio.TimeoutError:
+                        yield ": keep-alive\n\n"
+            finally:
+                bus.unsubscribe(q)
+
+        headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        return StreamingResponse(stream(), media_type="text/event-stream", headers=headers)
 
     @app.get("/info")
     def info() -> dict:

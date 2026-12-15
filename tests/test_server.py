@@ -42,3 +42,22 @@ def test_ask_stream_sse(retriever):
 
 def test_validation(retriever):
     assert client(retriever).post("/ask", json={"question": ""}).status_code == 422
+
+
+def test_events_report_each_step(retriever):
+    app_client = client(retriever)
+    bus = app_client.app.state.bus
+    seen = []
+    bus.publish = lambda node, state, **data: seen.append((node, state))  # capture in-process
+    app_client.post("/ask", json={"question": "What does a rocket burn?"})
+    nodes = [n for n, s in seen if s == "start"]
+    assert nodes[:2] == ["client", "api"]
+    for node in ("embed", "vector", "keyword", "fusion", "prompt", "generate", "answer"):
+        assert node in nodes
+    assert seen[-1] == ("client", "end")
+
+
+def test_diagram_and_console_pages(retriever):
+    c = client(retriever)
+    assert "AI Architects" in c.get("/").text
+    assert c.get("/console").status_code == 200
