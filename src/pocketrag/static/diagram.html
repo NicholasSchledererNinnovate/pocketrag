@@ -132,10 +132,10 @@ const NODES = {
   answer:   {x: 380, y: 890, cls: 'app', title: 'Answer',          sub: 'cited · streamed'},
 };
 
-const bot = n => [NODES[n].x, NODES[n].y + H/2];
-const top = n => [NODES[n].x, NODES[n].y - H/2];
+const bottomOf = n => [NODES[n].x, NODES[n].y + H/2];
+const topOf = n => [NODES[n].x, NODES[n].y - H/2];
 function curve(a, b){
-  const [x1,y1] = bot(a), [x2,y2] = top(b), m = (y1+y2)/2;
+  const [x1,y1] = bottomOf(a), [x2,y2] = topOf(b), m = (y1+y2)/2;
   return x1 === x2 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${x1},${m} ${x2},${m} ${x2},${y2}`;
 }
 // Edges: [from, to]. The return path carries the answer back to the client.
