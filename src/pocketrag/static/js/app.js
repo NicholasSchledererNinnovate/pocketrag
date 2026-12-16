@@ -886,7 +886,7 @@ function attnPaint(){
     a.painted[i] = lvl;
     sp[i].style.background = lvl >= 0 ? ATTN_HEAT[lvl] : '';
   }
-  a.qEl?.classList.remove('q'); a.qEl = sp[q]; a.qEl?.classList.add('q');
+  a.qEl?.classList.remove('qtok'); a.qEl = sp[q]; a.qEl?.classList.add('qtok');
   const tok = a.tokens[q].t;
   a.who.innerHTML = `<b>“${esc(tok.trim() || tok)}”</b> · sink ${pct(v.sink[a.row])}`;
   a.share = Object.fromEntries(v.parts.map((p, i) => [p, v.share[a.row][i]]));

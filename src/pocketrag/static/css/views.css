@@ -341,7 +341,7 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .attntext .k-answer{color:var(--ink);font-family:inherit}
 .attntext .at[data-apos]{cursor:default}
 .attntext .at.after{color:color-mix(in srgb,var(--ink) 30%,transparent)}
-.attntext .at.q{background:var(--ink)!important;color:var(--card);transition:none}
+.attntext .at.qtok{background:var(--ink)!important;color:var(--card);transition:none}
 .attnsteps{list-style:none;margin:14px 0 12px;padding:0;display:grid;gap:9px;counter-reset:s}
 .attnsteps li{display:grid;grid-template-columns:22px 1fr;column-gap:8px;color:var(--muted);counter-increment:s}
 .attnsteps li::before{content:counter(s);grid-row:span 2;width:18px;height:18px;border-radius:50%;border:1px solid var(--hair);font-size:11px;display:grid;place-items:center;
