@@ -24,9 +24,11 @@ from .state import AppState, source
 
 TOOLS_NOTE = (
     "\n\nYou can also call tools, for what the passages cannot give: arithmetic, the current "
-    "time, the weather or the user's own tools. A fact from a tool is never cited with [n]: "
-    "write the tool's name in brackets after it instead, like (calculator). Cite [n] only for "
-    "facts taken from that passage."
+    "time, the weather, the user's reminders and calendar, or their own tools. A fact from a "
+    "tool is never cited with [n]: write the tool's name in brackets after it instead, like "
+    "(calculator). Cite [n] only for facts taken from that passage. When a tool did what the "
+    "user asked (set a reminder, booked an event, listed their calendar), just confirm the "
+    "result in a sentence or two and leave the passages out."
 )
 
 

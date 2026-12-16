@@ -178,7 +178,7 @@ class Planner:
                 return json.loads(self.path.read_text())
             except ValueError:
                 pass
-        return {"next": 1, "reminders": [], "events": []}
+        return {"ids": {}, "reminders": [], "events": []}
 
     def _save(self, data: dict) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -199,8 +199,10 @@ class Planner:
 
     @staticmethod
     def _id(data: dict, prefix: str) -> str:
-        n = data["next"]
-        data["next"] = n + 1
+        """r1, r2... for reminders and e1, e2... for events; never reused."""
+        counters = data.setdefault("ids", {})
+        n = counters.get(prefix, 0) + 1
+        counters[prefix] = n
         return f"{prefix}{n}"
 
     def _add_reminder(self, data: dict, args: dict, now: datetime) -> str:
