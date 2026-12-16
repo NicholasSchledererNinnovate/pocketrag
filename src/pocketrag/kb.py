@@ -18,7 +18,7 @@ import json
 import re
 import shutil
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
 from .loaders import TEXT_SUFFIXES
@@ -43,17 +43,17 @@ class Collection:
     builtin: bool = False
     created: float = 0.0
 
-    def as_dict(self) -> dict:
-        d = asdict(self)
-        d["files_dir"], d["db_path"] = str(self.files_dir), str(self.db_path)
-        return d
-
 
 class KnowledgeBase:
     def __init__(self, root: Path, default_files: Path, default_store: VectorStore) -> None:
         self.root = Path(root)
-        self._default = Collection(DEFAULT, "FastAPI docs (bundled)", Path(default_files),
-                                   Path(getattr(default_store, "path", "")), builtin=True)
+        self._default = Collection(
+            DEFAULT,
+            "FastAPI docs (bundled)",
+            Path(default_files),
+            Path(getattr(default_store, "path", "")),
+            builtin=True,
+        )
         self._stores: dict[str, VectorStore] = {DEFAULT: default_store}
 
     # -- collections -------------------------------------------------------------------
@@ -68,8 +68,13 @@ class KnowledgeBase:
         if not _SLUG.match(slug) or not (d / "meta.json").is_file():
             return None
         meta = json.loads((d / "meta.json").read_text())
-        return Collection(slug, meta.get("name", slug), d / "files", d / "index.db",
-                          created=meta.get("created", 0.0))
+        return Collection(
+            slug,
+            meta.get("name", slug),
+            d / "files",
+            d / "index.db",
+            created=meta.get("created", 0.0),
+        )
 
     def get(self, slug: str) -> Collection:
         if slug == DEFAULT:
@@ -114,23 +119,37 @@ class KnowledgeBase:
                 if p.is_file() and p.suffix.lower() in UPLOAD_SUFFIXES:
                     rel = str(p.relative_to(c.files_dir))
                     st = p.stat()
-                    out.append({"name": rel, "bytes": st.st_size, "modified": st.st_mtime,
-                                "chunks": counts.get(rel, 0), "indexed": rel in counts})
+                    out.append(
+                        {
+                            "name": rel,
+                            "bytes": st.st_size,
+                            "modified": st.st_mtime,
+                            "chunks": counts.get(rel, 0),
+                            "indexed": rel in counts,
+                        }
+                    )
         return out
 
     def chunks(self, slug: str, source: str) -> list[dict]:
-        rows = self.store(slug).db.execute(
-            "SELECT id, ordinal, heading, text FROM chunks WHERE source=? ORDER BY ordinal",
-            (source,),
-        ).fetchall()
-        return [{"id": i, "ordinal": o, "heading": h, "text": t, "words": len(t.split())}
-                for i, o, h, t in rows]
+        rows = (
+            self.store(slug)
+            .db.execute(
+                "SELECT id, ordinal, heading, text FROM chunks WHERE source=? ORDER BY ordinal",
+                (source,),
+            )
+            .fetchall()
+        )
+        return [
+            {"id": i, "ordinal": o, "heading": h, "text": t, "words": len(t.split())}
+            for i, o, h, t in rows
+        ]
 
     def save(self, slug: str, filename: str, data: bytes) -> str:
         c = self.get(slug)
         if c.builtin:
-            raise PermissionError("The bundled collection is read-only. Create your own "
-                                  "collection to upload files.")
+            raise PermissionError(
+                "The bundled collection is read-only. Create your own collection to upload files."
+            )
         name = Path(filename.replace("\\", "/")).name.strip()
         if not name or name.startswith("."):
             raise ValueError("The file needs a name.")

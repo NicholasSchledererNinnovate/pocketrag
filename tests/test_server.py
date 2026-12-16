@@ -61,6 +61,8 @@ def test_diagram_and_console_pages(retriever):
     c = client(retriever)
     assert "pocketrag" in c.get("/").text
     assert c.get("/console").status_code == 200
+    for asset in ("css/app.css", "css/views.css", "js/app.js", "js/views/kb.js", "js/console.js"):
+        assert c.get(f"/static/{asset}").status_code == 200, asset
 
 
 def test_ingest_endpoint_reports_each_step(retriever, docs):

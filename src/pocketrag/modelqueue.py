@@ -31,8 +31,9 @@ def _quiet(*_a, **_k) -> None:
 
 
 class ModelQueue:
-    def __init__(self, slots: int = 2, max_waiting: int = 24,
-                 on_change: Callable[[dict], None] | None = None) -> None:
+    def __init__(
+        self, slots: int = 2, max_waiting: int = 24, on_change: Callable[[dict], None] | None = None
+    ) -> None:
         self.slots, self.max_waiting = slots, max_waiting
         self.active = 0
         self.served = 0
@@ -42,8 +43,14 @@ class ModelQueue:
         self._on_change = on_change or (lambda _s: None)
 
     def state(self) -> dict:
-        return {"slots": self.slots, "max_waiting": self.max_waiting, "active": self.active,
-                "waiting": len(self._waiting), "served": self.served, "rejected": self.rejected}
+        return {
+            "slots": self.slots,
+            "max_waiting": self.max_waiting,
+            "active": self.active,
+            "waiting": len(self._waiting),
+            "served": self.served,
+            "rejected": self.rejected,
+        }
 
     def configure(self, slots: int | None = None, max_waiting: int | None = None) -> dict:
         with self._cond:

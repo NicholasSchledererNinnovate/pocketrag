@@ -3,10 +3,13 @@ from pocketrag.embeddings import HashEmbedder
 
 PROMPT = [
     {"role": "system", "content": "Answer from the passages."},
-    {"role": "user", "content": "Context:\n\n[1] source: a.md | section: Cookies\n"
-     "Declare cookie parameters with the Cookie class from fastapi.\n\n"
-     "[2] source: b.md | section: Headers\nHeaders are read with the Header class.\n\n"
-     "Question: how do I read a cookie?"},
+    {
+        "role": "user",
+        "content": "Context:\n\n[1] source: a.md | section: Cookies\n"
+        "Declare cookie parameters with the Cookie class from fastapi.\n\n"
+        "[2] source: b.md | section: Headers\nHeaders are read with the Header class.\n\n"
+        "Question: how do I read a cookie?",
+    },
 ]
 
 
@@ -25,8 +28,25 @@ def test_parse_passages():
 
 def test_copy_cite_and_meaning_links():
     a = Attributor(parse_passages(PROMPT), HashEmbedder())
-    links = feed_all(a, ["You", " declare", " cookie", " parameters", " with", " the",
-                         " Cookie", " class", " [1]", ".", " Done", " here", " now", "."])
+    links = feed_all(
+        a,
+        [
+            "You",
+            " declare",
+            " cookie",
+            " parameters",
+            " with",
+            " the",
+            " Cookie",
+            " class",
+            " [1]",
+            ".",
+            " Done",
+            " here",
+            " now",
+            ".",
+        ],
+    )
     kinds = {(link["kind"], link["n"]) for link in links}
     assert ("copy", 1) in kinds and ("cite", 1) in kinds
     meaning = [link for link in links if link["kind"] == "meaning"]

@@ -21,8 +21,8 @@ from .attribution import Attributor, parse_passages
 from .retrieval import Mode, Retriever, reciprocal_rank_fusion
 from .store import Hit, fts_query
 
-SHOW = 5          # hits shown per list in the live view
-SNIPPET = 220     # characters of each passage sent to the live view
+SHOW = 5  # hits shown per list in the live view
+SNIPPET = 220  # characters of each passage sent to the live view
 PROMPT_MAX = 12000  # characters of the final prompt sent to the live view
 
 
@@ -37,6 +37,7 @@ def brief(hits: list[Hit], n: int = SHOW) -> list[dict]:
         }
         for h in hits[:n]
     ]
+
 
 current_rid: contextvars.ContextVar[str | None] = contextvars.ContextVar("rid", default=None)
 
@@ -59,10 +60,6 @@ class EventBus:
 
     def unsubscribe(self, q: asyncio.Queue) -> None:
         self._subs = {(loop, s) for loop, s in self._subs if s is not q}
-
-    @property
-    def subscribers(self) -> int:
-        return len(self._subs)
 
     def publish(self, node: str, state: str, **data: Any) -> None:
         event = {
@@ -96,7 +93,7 @@ class _Step:
         self.extra: dict = {}
         return self.extra
 
-    def __exit__(self, exc_type, exc, tb) -> None:
+    def __exit__(self, exc_type, *_) -> None:
         ms = round((time.perf_counter() - self.t) * 1000, 1)
         state = "error" if exc_type else "end"
         self.bus.publish(self.node, state, ms=ms, **self.extra)
@@ -147,28 +144,39 @@ class LLMProxy(_Proxy):
         super().__init__(inner, bus)
         self._embedder = embedder  # the plain embedder, so attribution doesn't fire embed events
 
-    def stream(self, messages: list[dict], max_tokens: int | None = None,
-               tools: list[dict] | None = None) -> Iterator[str]:
+    def stream(
+        self, messages: list[dict], max_tokens: int | None = None, tools: list[dict] | None = None
+    ) -> Iterator[str]:
         bus = self._bus
         chars = sum(len(m.get("content") or "") for m in messages)
         bus.publish("prompt", "start")
         shown = [
-            {"role": m.get("role", ""), "content": (m.get("content") or "")[:PROMPT_MAX],
-             **({"tool_name": m["tool_name"]} if m.get("tool_name") else {})}
-            for m in messages if m.get("content") or m.get("role") != "assistant"
+            {
+                "role": m.get("role", ""),
+                "content": (m.get("content") or "")[:PROMPT_MAX],
+                **({"tool_name": m["tool_name"]} if m.get("tool_name") else {}),
+            }
+            for m in messages
+            if m.get("content") or m.get("role") != "assistant"
         ]
         bus.publish("prompt", "end", ms=0.0, chars=chars, approx_tokens=chars // 4, messages=shown)
         passages = parse_passages(messages)
         attrib = Attributor(passages, self._embedder)
         t = time.perf_counter()
-        bus.publish("generate", "start", model=getattr(self._inner, "model", ""),
-                    passages=[{"n": p.n, "source": p.source, "section": p.section}
-                              for p in passages])
+        bus.publish(
+            "generate",
+            "start",
+            model=getattr(self._inner, "model", ""),
+            passages=[{"n": p.n, "source": p.source, "section": p.section} for p in passages],
+        )
         pieces, first, usage = 0, None, {}
         detailed = getattr(self._inner, "stream_detailed", None)
         extra = {"tools": tools} if tools else {}
-        source = (detailed(messages, max_tokens=max_tokens, **extra) if detailed
-                  else ({"text": x} for x in self._inner.stream(messages)))
+        source = (
+            detailed(messages, max_tokens=max_tokens, **extra)
+            if detailed
+            else ({"text": x} for x in self._inner.stream(messages))
+        )
         try:
             for item in source:
                 if item.get("usage"):
@@ -179,8 +187,14 @@ class LLMProxy(_Proxy):
                 if first is None:
                     first = round((time.perf_counter() - t) * 1000, 1)
                     bus.publish("generate", "first_token", ms=first)
-                bus.publish("generate", "token", text=piece, i=pieces,
-                            p=item.get("p"), alts=item.get("alts") or [])
+                bus.publish(
+                    "generate",
+                    "token",
+                    text=piece,
+                    i=pieces,
+                    p=item.get("p"),
+                    alts=item.get("alts") or [],
+                )
                 for link in attrib.feed(piece):
                     bus.publish("generate", "link", **link)
                 pieces += 1
@@ -200,8 +214,9 @@ class InstrumentedRetriever(Retriever):
     """Same retriever, with its embedder and store reporting events, and fusion reported too."""
 
     def __init__(self, inner: Retriever, bus: EventBus) -> None:
-        super().__init__(StoreProxy(inner.store, bus), EmbedderProxy(inner.embedder, bus),
-                         inner.candidates)
+        super().__init__(
+            StoreProxy(inner.store, bus), EmbedderProxy(inner.embedder, bus), inner.candidates
+        )
         self._bus = bus
 
     def search(self, query: str, k: int = 5, mode: Mode = Mode.hybrid):
@@ -217,8 +232,15 @@ class InstrumentedRetriever(Retriever):
         self.publish_fusion(mode, hits, dense, keyword, k, ms)
         return hits
 
-    def publish_fusion(self, mode: Mode, hits: list[Hit], dense: list[Hit],
-                       keyword: list[Hit], k: int, ms: float = 0.0) -> None:
+    def publish_fusion(
+        self,
+        mode: Mode,
+        hits: list[Hit],
+        dense: list[Hit],
+        keyword: list[Hit],
+        k: int,
+        ms: float = 0.0,
+    ) -> None:
         """Report the fused ranking: where each final passage sat in each list."""
         d_rank = {h.chunk.id: i for i, h in enumerate(dense, 1)}
         k_rank = {h.chunk.id: i for i, h in enumerate(keyword, 1)}

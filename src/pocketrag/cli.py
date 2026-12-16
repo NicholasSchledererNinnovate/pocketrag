@@ -90,7 +90,7 @@ def _answer(rag: RAG, question: str) -> None:
     console.print("\n")
     for i, hit in enumerate(hits, start=1):
         marker = "*" if f"[{i}]" in text else " "
-        console.print(f"[dim]{marker}[{i}] {hit.chunk.source} › {hit.chunk.heading}[/]")
+        console.print(f"[dim]{marker}[{i}] {hit.chunk.source} › {hit.chunk.heading}[/]")  # noqa: RUF001
 
 
 @app.command()

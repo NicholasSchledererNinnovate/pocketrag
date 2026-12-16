@@ -34,32 +34,46 @@ BUILTIN = [
     {
         "name": "search_docs",
         "description": "Search the active knowledge base and return the most relevant passages, "
-                       "each with its file and section. Use it for questions the documents can "
-                       "answer.",
-        "inputSchema": {"type": "object", "properties": {
-            "query": {"type": "string", "description": "What to search for"},
-            "k": {"type": "integer", "description": "How many passages (1-8)", "default": 3}},
-            "required": ["query"]},
+        "each with its file and section. Use it for questions the documents can "
+        "answer.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "What to search for"},
+                "k": {"type": "integer", "description": "How many passages (1-8)", "default": 3},
+            },
+            "required": ["query"],
+        },
     },
     {
         "name": "calculator",
         "description": "Evaluate an arithmetic expression exactly, e.g. '37 * 91' or "
-                       "'sqrt(2) * 10'. Supports + - * / // % ** and sqrt, abs, round, log, "
-                       "sin, cos, pi, e.",
-        "inputSchema": {"type": "object", "properties": {
-            "expression": {"type": "string"}}, "required": ["expression"]},
+        "'sqrt(2) * 10'. Supports + - * / // % ** and sqrt, abs, round, log, "
+        "sin, cos, pi, e.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"expression": {"type": "string"}},
+            "required": ["expression"],
+        },
     },
     {
         "name": "get_time",
         "description": "The current date and time in a time zone, e.g. 'Australia/Sydney'.",
-        "inputSchema": {"type": "object", "properties": {
-            "timezone": {"type": "string", "description": "IANA time zone", "default": "UTC"}}},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "timezone": {"type": "string", "description": "IANA time zone", "default": "UTC"}
+            },
+        },
     },
     {
         "name": "get_weather",
         "description": "Current weather for a city. (Simulated: made-up but consistent data.)",
-        "inputSchema": {"type": "object", "properties": {
-            "city": {"type": "string"}}, "required": ["city"]},
+        "inputSchema": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"],
+        },
     },
 ]
 BUILTIN_NAMES = {t["name"] for t in BUILTIN}
@@ -77,16 +91,35 @@ def custom_tools(path: str | Path | None = None) -> list[dict]:
 
 
 def list_tools(custom_path: str | Path | None = None) -> list[dict]:
-    return [*BUILTIN, *({k: t.get(k) for k in ("name", "description", "inputSchema")}
-                        for t in custom_tools(custom_path))]
+    return [
+        *BUILTIN,
+        *(
+            {k: t.get(k) for k in ("name", "description", "inputSchema")}
+            for t in custom_tools(custom_path)
+        ),
+    ]
 
 
 # -- tools -----------------------------------------------------------------------------
-_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
-        ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod,
-        ast.Pow: operator.pow, ast.USub: operator.neg, ast.UAdd: operator.pos}
-_FUNCS = {"sqrt": math.sqrt, "abs": abs, "round": round, "log": math.log, "sin": math.sin,
-          "cos": math.cos}
+_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+}
+_FUNCS = {
+    "sqrt": math.sqrt,
+    "abs": abs,
+    "round": round,
+    "log": math.log,
+    "sin": math.sin,
+    "cos": math.cos,
+}
 _NAMES = {"pi": math.pi, "e": math.e}
 
 
@@ -107,8 +140,12 @@ def calculate(expression: str) -> float | int:
             return _OPS[type(n.op)](left, right)
         if isinstance(n, ast.UnaryOp) and type(n.op) in _OPS:
             return _OPS[type(n.op)](ev(n.operand))
-        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _FUNCS
-                and not n.keywords):
+        if (
+            isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Name)
+            and n.func.id in _FUNCS
+            and not n.keywords
+        ):
             return _FUNCS[n.func.id](*(ev(a) for a in n.args))
         if isinstance(n, ast.Name) and n.id in _NAMES:
             return _NAMES[n.id]
@@ -120,8 +157,10 @@ def calculate(expression: str) -> float | int:
 def _weather(city: str) -> str:
     seed = zlib.crc32(city.strip().lower().encode())
     sky = ["clear", "partly cloudy", "overcast", "light rain", "windy", "foggy"][seed % 6]
-    return (f"{city.strip().title()}: {8 + seed % 24}°C, {sky}, humidity {35 + seed % 55}%. "
-            "(Simulated data from the lab's MCP server.)")
+    return (
+        f"{city.strip().title()}: {8 + seed % 24}°C, {sky}, humidity {35 + seed % 55}%. "
+        "(Simulated data from the lab's MCP server.)"
+    )
 
 
 def _search(query: str, k: int) -> str:
@@ -133,17 +172,21 @@ def _search(query: str, k: int) -> str:
     s = Settings()
     db = os.environ.get("POCKETRAG_MCP_DB") or str(s.db_path)
     hits = Retriever(VectorStore(db), build_embedder(s.embedder, s)).search(
-        query, k=max(1, min(int(k), 8)))
+        query, k=max(1, min(int(k), 8))
+    )
     if not hits:
         return "No passages found."
-    return "\n\n".join(f"[{i}] {h.chunk.source} · {h.chunk.heading}\n{h.chunk.text[:900]}"
-                       for i, h in enumerate(hits, 1))
+    return "\n\n".join(
+        f"[{i}] {h.chunk.source} · {h.chunk.heading}\n{h.chunk.text[:900]}"
+        for i, h in enumerate(hits, 1)
+    )
 
 
 def _render(template: str, args: dict) -> str:
     """Fill {name} placeholders with the call's arguments. Nothing else is interpreted."""
-    return re.sub(r"\{([A-Za-z_][A-Za-z0-9_]*)\}", lambda m: str(args.get(m.group(1), "")),
-                  template)
+    return re.sub(
+        r"\{([A-Za-z_][A-Za-z0-9_]*)\}", lambda m: str(args.get(m.group(1), "")), template
+    )
 
 
 def call_tool(name: str, args: dict, custom_path: str | Path | None = None) -> str:
@@ -172,15 +215,23 @@ def handle(msg: dict) -> dict | None:
     method, mid = msg.get("method"), msg.get("id")
     if mid is None:
         return None
-    ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}  # noqa: E731
-    err = lambda code, text: {"jsonrpc": "2.0", "id": mid,  # noqa: E731
-                              "error": {"code": code, "message": text}}
+
+    def ok(result) -> dict:
+        return {"jsonrpc": "2.0", "id": mid, "result": result}
+
+    def err(code: int, text: str) -> dict:
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": text}}
+
     if method == "initialize":
-        return ok({"protocolVersion": PROTOCOL,
-                   "capabilities": {"tools": {"listChanged": False}},
-                   "serverInfo": {"name": "pocketrag-lab", "version": __version__},
-                   "instructions": "Tools for the pocketrag lab: document search and a few "
-                                   "small utilities."})
+        return ok(
+            {
+                "protocolVersion": PROTOCOL,
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": "pocketrag-lab", "version": __version__},
+                "instructions": "Tools for the pocketrag lab: document search and a few "
+                "small utilities.",
+            }
+        )
     if method == "ping":
         return ok({})
     if method == "tools/list":
@@ -192,22 +243,26 @@ def handle(msg: dict) -> dict | None:
         except KeyError:
             return err(-32602, f"Unknown tool: {p.get('name')}")
         except Exception as exc:  # a tool failure is a result the model can read, not a crash
-            return ok({"content": [{"type": "text", "text": f"Tool error: {exc}"}],
-                       "isError": True})
+            return ok(
+                {"content": [{"type": "text", "text": f"Tool error: {exc}"}], "isError": True}
+            )
         return ok({"content": [{"type": "text", "text": text}], "isError": False})
     return err(-32601, f"Method not found: {method}")
 
 
 def main() -> None:
-    for line in sys.stdin:
-        line = line.strip()
+    for raw in sys.stdin:
+        line = raw.strip()
         if not line:
             continue
         try:
             msg = json.loads(line)
         except ValueError:
-            resp = {"jsonrpc": "2.0", "id": None,
-                    "error": {"code": -32700, "message": "Parse error"}}
+            resp = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": "Parse error"},
+            }
         else:
             resp = handle(msg)
         if resp is not None:

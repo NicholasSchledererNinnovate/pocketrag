@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pocketrag · system</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%23f6f4ef%22/%3E%3Ccircle cx=%228%22 cy=%228%22 r=%223%22 fill=%22%236e8fd6%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/views.css">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<nav class="side" aria-label="Sections">
+  <div class="brand">pocketrag<span>lab</span></div>
+  <a href="#/pipeline" data-route="pipeline"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="13" cy="8" r="1.6"/><circle cx="3" cy="13" r="1.6"/><path d="M4.4 3.6 11.6 7.4M4.4 12.4l7.2-3.8"/></svg><span>Pipeline<small>follow one question</small></span></a>
+  <a href="#/kb" data-route="kb"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h7l3 3v8H3z"/><path d="M10 2.5v3h3M5.5 8.5h5M5.5 11h5"/></svg><span>Knowledge base<small>your own documents</small></span></a>
+  <a href="#/mcp" data-route="mcp"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5a3 3 0 0 0 3.6 3.9l-6.6 6.6a1.7 1.7 0 0 1-2.5-2.5l6.6-6.6a3 3 0 0 0-1.1-1.4z"/></svg><span>Tools (MCP)<small>watch a model call tools</small></span></a>
+  <a href="#/context" data-route="context"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 8h7M9 3v10"/></svg><span>Context window<small>what fills the prompt</small></span></a>
+  <a href="#/load" data-route="load"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h9M2 8h12M2 12h6"/><circle cx="13" cy="4" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg><span>Load and queue<small>many users at once</small></span></a>
+  <div class="side-foot status"><span class="dot" id="dot"></span><span id="status">connecting</span></div>
+</nav>
+<div class="shell">
+<div class="view" data-view="pipeline">
+<main>
+<div class="dia" id="dia" aria-label="System diagram: a request flows from the client through the API, retrieval and the language model, and the answer streams back.">
+  <svg class="wires" id="wires" aria-hidden="true"><g id="edges"></g><g id="glows"></g><g id="ctx"></g><g id="infra"></g></svg>
+  <div class="playbar" role="group" aria-label="Playback">
+    <span>Playback</span>
+    <div class="seg" role="radiogroup" aria-label="Speed">
+      <button type="button" role="radio" data-pace="live">Live</button>
+      <button type="button" role="radio" data-pace="slow">Slow</button>
+      <button type="button" role="radio" data-pace="step">Step</button>
+    </div>
+    <button type="button" class="pbtn" id="nextBtn" disabled>Next step →</button>
+    <button type="button" class="pbtn" id="replayBtn" disabled>Replay last question</button>
+    <span id="qcount" aria-live="polite"></span>
+    <label class="loctog" title="Tint each step by the machine or container it runs on"><input type="checkbox" id="locTog"> Show where it runs</label>
+    <span class="swsum" id="swsum"></span>
+  </div>
+  <section class="layer" id="infraPanel" hidden aria-label="Where each part runs"></section>
+  <div class="sgrid" id="sgrid"></div>
+</div>
+
+<aside class="chat" aria-label="Chat">
+  <div class="chat-head">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-chat" aria-selected="true" aria-controls="pane-chat">Chat</button>
+      <button class="tab" role="tab" id="tab-trace" aria-selected="false" aria-controls="pane-trace">Trace</button>
+    </div>
+    <label class="corpus"><span class="sr">Knowledge base</span><select id="corpus" title="Which knowledge base the chat searches"></select></label>
+  </div>
+  <div class="pane" id="pane-chat" role="tabpanel" aria-labelledby="tab-chat">
+  <div class="thread" id="thread" aria-live="polite">
+    <div class="empty" id="empty">
+      <p>Ask a question and watch it travel through the system.</p>
+      <div class="sugs">
+        <button class="sug" type="button">How do I read a cookie in FastAPI?</button>
+        <button class="sug" type="button">My React app on localhost:3000 is blocked when it calls my API. How do I allow it?</button>
+        <button class="sug" type="button">How do I run a task after returning a response?</button>
+      </div>
+    </div>
+  </div>
+  <div class="chatbar">
+    <label class="mem" title="Send each user's earlier turns with their next question"><input type="checkbox" id="memory"> Memory</label>
+    <span id="ctxmini" class="mono"></span>
+    <button type="button" id="allBtn" title="Send the question from every user at once, to load the queue">Send from everyone</button>
+    <button type="button" id="newchat">New chat</button>
+  </div>
+  <div class="users" id="users" role="radiogroup" aria-label="Who is asking"></div>
+  <form class="composer" id="composer">
+    <label for="q" class="sr">Question</label>
+    <textarea id="q" rows="1" placeholder="Ask a question" maxlength="2000"></textarea>
+    <button id="send" type="submit" disabled>Send</button>
+    <button id="stop" type="button" hidden>Stop</button>
+  </form>
+  </div>
+  <div class="pane trace" id="pane-trace" role="tabpanel" aria-labelledby="tab-trace" hidden>
+    <div id="lineage"></div>
+    <h4>Steps of the question on screen</h4>
+    <ol class="tl" id="tracelog"><li class="wait">Ask a question, then come back here to follow it step by step.</li></ol>
+  </div>
+</aside>
+
+</main>
+
+<footer>
+  <span id="last" aria-live="polite">Waiting for requests</span>
+  <a href="/console">Inspect a request step by step</a>
+</footer>
+</div>
+<section class="view vw" data-view="kb" hidden aria-label="Knowledge base"></section>
+<section class="view vw" data-view="mcp" hidden aria-label="Tools (MCP)"></section>
+<section class="view vw" data-view="context" hidden aria-label="Context window"></section>
+<section class="view vw" data-view="load" hidden aria-label="Load and queue"></section>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script src="/static/js/views/kb.js"></script>
+<script src="/static/js/views/mcp.js"></script>
+<script src="/static/js/views/context.js"></script>
+<script src="/static/js/views/load.js"></script>
+</body>
+</html>

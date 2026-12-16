@@ -38,10 +38,10 @@ def default_questions(path: Path = Path("eval/questions.jsonl")) -> list[str]:
 class SimConfig:
     users: int = 6
     per_user: int = 2
-    arrival: str = "burst"      # burst | steady
-    spacing_ms: int = 1500      # steady: gap between users arriving
-    think_ms: int = 1000        # pause between one user's questions
-    max_tokens: int = 120       # cap each answer so a run takes seconds, not minutes
+    arrival: str = "burst"  # burst | steady
+    spacing_ms: int = 1500  # steady: gap between users arriving
+    think_ms: int = 1000  # pause between one user's questions
+    max_tokens: int = 120  # cap each answer so a run takes seconds, not minutes
     collection: str = "fastapi-docs"
     questions: list[str] = field(default_factory=list)
 
@@ -62,8 +62,11 @@ class Simulator:
         return any(t.is_alive() for t in self._threads)
 
     def state(self) -> dict:
-        return {"running": self.running, "run": self.run_id,
-                "config": asdict(self.config) if self.config else None}
+        return {
+            "running": self.running,
+            "run": self.run_id,
+            "config": asdict(self.config) if self.config else None,
+        }
 
     def start(self, cfg: SimConfig) -> str:
         if self.running:
@@ -72,8 +75,12 @@ class Simulator:
         self.config, self.run_id, self._stop = cfg, uuid.uuid4().hex[:6], threading.Event()
         rng = random.Random(self.run_id)
         start = time.perf_counter()
-        self._publish("sim", "start", rid=self.run_id, **{k: v for k, v in asdict(cfg).items()
-                                                          if k != "questions"})
+        self._publish(
+            "sim",
+            "start",
+            rid=self.run_id,
+            **{k: v for k, v in asdict(cfg).items() if k != "questions"},
+        )
 
         def user(u: int) -> None:
             delay = rng.uniform(0, 0.15) if cfg.arrival == "burst" else u * cfg.spacing_ms / 1000
@@ -86,8 +93,9 @@ class Simulator:
                 if self._stop.wait(cfg.think_ms / 1000):
                     return
 
-        self._threads = [threading.Thread(target=user, args=(u,), daemon=True)
-                         for u in range(1, cfg.users + 1)]
+        self._threads = [
+            threading.Thread(target=user, args=(u,), daemon=True) for u in range(1, cfg.users + 1)
+        ]
         for t in self._threads:
             t.start()
 

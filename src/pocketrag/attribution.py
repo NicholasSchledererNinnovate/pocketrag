@@ -42,7 +42,7 @@ def parse_passages(messages: list[dict]) -> list[Passage]:
             out = []
             for i, h in enumerate(heads):
                 end = heads[i + 1].start() if i + 1 < len(heads) else len(content)
-                body = content[h.end():end].strip()
+                body = content[h.end() : end].strip()
                 # The question follows the last passage; cut it off at the next blank-line label.
                 if i + 1 == len(heads):
                     body = re.split(r"\n\n(?:Question|QUESTION)\b", body)[0]
@@ -64,7 +64,7 @@ class Attributor:
                 self.pvecs = None
         self.text = ""
         self.tok_starts: list[int] = []  # char offset where each token starts
-        self.sent_from = 0               # first token of the current sentence
+        self.sent_from = 0  # first token of the current sentence
         self.cited: set[tuple[int, int]] = set()
 
     def feed(self, piece: str) -> list[dict]:
@@ -89,8 +89,9 @@ class Attributor:
             start = self._tok_at(words[-COPY_WORDS].start())
             for p, grams in zip(self.passages, self.grams, strict=True):
                 if tail in grams:
-                    out.append({"kind": "copy", "n": p.n, "from": start, "to": i,
-                                "words": " ".join(tail)})
+                    out.append(
+                        {"kind": "copy", "n": p.n, "from": start, "to": i, "words": " ".join(tail)}
+                    )
         return out
 
     def finish(self) -> list[dict]:
@@ -101,7 +102,7 @@ class Attributor:
         if self.pvecs is None or first > last:
             return []
         stop = self.tok_starts[last + 1] if last + 1 < len(self.tok_starts) else None
-        text = self.text[self.tok_starts[first]:stop]
+        text = self.text[self.tok_starts[first] : stop]
         text = CITE_RE.sub("", text).strip()
         if len(WORD_RE.findall(text.lower())) < 3:
             return []
@@ -111,12 +112,20 @@ class Attributor:
             return []
         sims = [round(float(x), 3) for x in np.asarray(self.pvecs) @ np.asarray(q)]
         best = int(np.argmax(sims))
-        return [{"kind": "meaning", "n": self.passages[best].n, "from": first, "to": last,
-                 "sims": sims, "text": text[:200]}]
+        return [
+            {
+                "kind": "meaning",
+                "n": self.passages[best].n,
+                "from": first,
+                "to": last,
+                "sims": sims,
+                "text": text[:200],
+            }
+        ]
 
     def _tok_at(self, char: int) -> int:
         return max(0, bisect.bisect_right(self.tok_starts, char) - 1)
 
 
 def _ngrams(words: list[str]) -> set[tuple[str, ...]]:
-    return {tuple(words[i:i + COPY_WORDS]) for i in range(len(words) - COPY_WORDS + 1)}
+    return {tuple(words[i : i + COPY_WORDS]) for i in range(len(words) - COPY_WORDS + 1)}

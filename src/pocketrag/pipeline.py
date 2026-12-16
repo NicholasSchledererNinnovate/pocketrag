@@ -35,7 +35,10 @@ def format_context(hits: list[Hit]) -> str:
 
 
 def build_messages(
-    question: str, hits: list[Hit], instructions: bool = True, context: bool = True,
+    question: str,
+    hits: list[Hit],
+    instructions: bool = True,
+    context: bool = True,
     history: list[dict] | None = None,
 ) -> list[dict]:
     """The prompt. `instructions` and `context` exist so the lab can switch each part off.
@@ -45,10 +48,7 @@ def build_messages(
     """
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] if instructions else []
     messages += [{"role": m["role"], "content": m["content"]} for m in history or []]
-    if context:
-        user = f"Context:\n\n{format_context(hits)}\n\nQuestion: {question}"
-    else:
-        user = question
+    user = f"Context:\n\n{format_context(hits)}\n\nQuestion: {question}" if context else question
     return [*messages, {"role": "user", "content": user}]
 
 

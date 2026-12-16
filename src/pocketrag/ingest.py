@@ -57,23 +57,52 @@ def ingest(
 
         t = time.perf_counter()
         emit("extract", "start", file=source)
-        emit("extract", "end", file=source, chars=len(text), words=len(text.split()),
-             preview=text[:400], ms=_ms(t))
+        emit(
+            "extract",
+            "end",
+            file=source,
+            chars=len(text),
+            words=len(text.split()),
+            preview=text[:400],
+            ms=_ms(t),
+        )
 
         t = time.perf_counter()
         emit("chunk", "start", file=source)
         chunks = chunk_document(source, text, size=size, overlap=overlap)
-        emit("chunk", "end", file=source, n=len(chunks), size=size, overlap=overlap, ms=_ms(t),
-             chunks=[{"id": c.id, "heading": c.heading, "words": len(c.text.split()),
-                      "text": c.text[:260]} for c in chunks[:6]])
+        emit(
+            "chunk",
+            "end",
+            file=source,
+            n=len(chunks),
+            size=size,
+            overlap=overlap,
+            ms=_ms(t),
+            chunks=[
+                {
+                    "id": c.id,
+                    "heading": c.heading,
+                    "words": len(c.text.split()),
+                    "text": c.text[:260],
+                }
+                for c in chunks[:6]
+            ],
+        )
 
         t = time.perf_counter()
         emit("embed_docs", "start", file=source, n=len(chunks))
         vectors = embedder.embed_documents([c.indexed_text() for c in chunks])
         has = len(chunks) > 0
-        emit("embed_docs", "end", file=source, n=len(chunks), model=embedder.name, ms=_ms(t),
-             dims=int(vectors.shape[1]) if has else 0,
-             sample=[round(float(x), 4) for x in vectors[0][:24]] if has else [])
+        emit(
+            "embed_docs",
+            "end",
+            file=source,
+            n=len(chunks),
+            model=embedder.name,
+            ms=_ms(t),
+            dims=int(vectors.shape[1]) if has else 0,
+            sample=[round(float(x), 4) for x in vectors[0][:24]] if has else [],
+        )
 
         t = time.perf_counter()
         emit("store", "start", file=source)

@@ -41,8 +41,10 @@ def _plain(messages: list[dict]) -> list[dict]:
         if m["role"] == "tool":
             out.append({"role": "tool", "content": content})
         elif m["role"] == "assistant" and m.get("tool_calls") and not content:
-            calls = "; ".join(f"{c['function']['name']}({c['function'].get('arguments')})"
-                              for c in m["tool_calls"])
+            calls = "; ".join(
+                f"{c['function']['name']}({c['function'].get('arguments')})"
+                for c in m["tool_calls"]
+            )
             out.append({"role": "assistant", "content": f"[calls {calls}]"})
         else:
             out.append({"role": m["role"], "content": content})
@@ -68,8 +70,10 @@ def segments(text: str, messages: list[dict], answer_at: int) -> list[tuple[int,
         elif m["role"] == "tool":
             spans.append((at, end, "tool", 0))
         elif i == last_user:
-            marks = [(mm.start(), int(mm.group(1))) for mm in
-                     re.finditer(r"\[(\d+)\] source:", text[at:end])]
+            marks = [
+                (mm.start(), int(mm.group(1)))
+                for mm in re.finditer(r"\[(\d+)\] source:", text[at:end])
+            ]
             q = text.rfind("Question:", at, end)
             q = q if q >= 0 else (at if not marks else end)
             if marks and marks[0][0] > 0:
@@ -102,7 +106,8 @@ class _Model:
                 torch.set_num_threads(max(1, os.cpu_count() or 1))
                 cls.tok = AutoTokenizer.from_pretrained(MODEL)
                 cls.lm = AutoModelForCausalLM.from_pretrained(
-                    MODEL, torch_dtype=torch.float32, attn_implementation="eager").eval()
+                    MODEL, torch_dtype=torch.float32, attn_implementation="eager"
+                ).eval()
             return cls.tok, cls.lm
 
 
@@ -144,8 +149,9 @@ class AttentionStore:
 
         msgs = item["messages"]
         try:
-            prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True,
-                                             enable_thinking=False)
+            prompt = tok.apply_chat_template(
+                msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False
+            )
         except TypeError:
             prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         text = prompt + item["answer"]
@@ -180,8 +186,14 @@ class AttentionStore:
         toks = []
         for a, b in offs:
             kind, n = part(a, b)
-            toks.append({"t": text[a:b], "k": kind, "n": n,
-                         "a": a - len(prompt) if kind == "answer" else None})
+            toks.append(
+                {
+                    "t": text[a:b],
+                    "k": kind,
+                    "n": n,
+                    "a": a - len(prompt) if kind == "answer" else None,
+                }
+            )
         item.update(tokens=toks, first=first, attn=np.stack(rows), answer_offset=len(prompt))
 
     def weights(self, rid: str, pos: int, layer: int | None) -> dict | None:
@@ -190,12 +202,20 @@ class AttentionStore:
         if not item or item.get("state") != "ready":
             return None
         toks, first = item["tokens"], item["first"]
-        q = next((i for i in range(first, len(toks))
-                  if toks[i]["a"] is not None and toks[i]["a"] + len(toks[i]["t"]) > pos),
-                 len(toks) - 1)
+        q = next(
+            (
+                i
+                for i in range(first, len(toks))
+                if toks[i]["a"] is not None and toks[i]["a"] + len(toks[i]["t"]) > pos
+            ),
+            len(toks) - 1,
+        )
         att = item["attn"]
-        row = (att[:, q - first, :].astype(np.float32).mean(0) if layer is None
-               else att[layer, q - first, :].astype(np.float32))
+        row = (
+            att[:, q - first, :].astype(np.float32).mean(0)
+            if layer is None
+            else att[layer, q - first, :].astype(np.float32)
+        )
         row = row[: q + 1]
         # The very first token soaks up a large share of attention in every transformer (an
         # "attention sink") and carries no meaning; report it, then spread the rest to 100%.
@@ -208,6 +228,10 @@ class AttentionStore:
         for i, w in enumerate(rest):
             k = toks[i]["k"] + (f":{toks[i]['n']}" if toks[i]["k"] == "passage" else "")
             share[k] = share.get(k, 0.0) + float(w)
-        return {"query": q, "token": toks[q]["t"], "sink": round(sink, 4),
-                "weights": [round(float(w), 5) for w in rest],
-                "share": {k: round(v, 4) for k, v in sorted(share.items(), key=lambda x: -x[1])}}
+        return {
+            "query": q,
+            "token": toks[q]["t"],
+            "sink": round(sink, 4),
+            "weights": [round(float(w), 5) for w in rest],
+            "share": {k: round(v, 4) for k, v in sorted(share.items(), key=lambda x: -x[1])},
+        }

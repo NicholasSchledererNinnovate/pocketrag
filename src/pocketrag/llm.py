@@ -33,8 +33,13 @@ class OllamaChat:
         return name.startswith(families) and "instruct" not in name
 
     def _payload(
-        self, messages: list[dict], stream: bool, fmt: str | None, top: int = 0,
-        max_tokens: int | None = None, tools: list[dict] | None = None,
+        self,
+        messages: list[dict],
+        stream: bool,
+        fmt: str | None,
+        top: int = 0,
+        max_tokens: int | None = None,
+        tools: list[dict] | None = None,
     ) -> dict:
         payload: dict = {
             "model": self.model,
@@ -63,7 +68,10 @@ class OllamaChat:
                 yield piece["text"]
 
     def stream_detailed(
-        self, messages: list[dict], top: int = 3, max_tokens: int | None = None,
+        self,
+        messages: list[dict],
+        top: int = 3,
+        max_tokens: int | None = None,
         tools: list[dict] | None = None,
     ) -> Iterator[dict]:
         """Yield {"text", "p", "alts"}: each piece with its probability and the runner-up tokens.
@@ -94,12 +102,15 @@ class OllamaChat:
                 yield {
                     "text": piece,
                     "p": _prob(first.get("logprob")),
-                    "alts": [[a.get("token", ""), _prob(a.get("logprob"))]
-                             for a in first.get("top_logprobs", [])[:top]],
+                    "alts": [
+                        [a.get("token", ""), _prob(a.get("logprob"))]
+                        for a in first.get("top_logprobs", [])[:top]
+                    ],
                 }
 
-    def tool_calls(self, messages: list[dict], tools: list[dict],
-                   max_tokens: int | None = None) -> tuple[list[dict], dict]:
+    def tool_calls(
+        self, messages: list[dict], tools: list[dict], max_tokens: int | None = None
+    ) -> tuple[list[dict], dict]:
         """Ask with tools offered. Returns the tool calls the model wants, or [] if it starts
         answering in words. Stops reading at the first word, so a plain answer costs little: the
         real answer is then streamed with the same prompt, which Ollama has cached."""
@@ -130,12 +141,14 @@ class OllamaChat:
 
 def _usage(chunk: dict) -> dict:
     ms = lambda ns: round(ns / 1e6, 1) if ns else None  # noqa: E731
-    return {"prompt_tokens": chunk.get("prompt_eval_count"),
-            "answer_tokens": chunk.get("eval_count"),
-            "load_ms": ms(chunk.get("load_duration")),
-            "prompt_ms": ms(chunk.get("prompt_eval_duration")),
-            "eval_ms": ms(chunk.get("eval_duration")),
-            "done_reason": chunk.get("done_reason")}
+    return {
+        "prompt_tokens": chunk.get("prompt_eval_count"),
+        "answer_tokens": chunk.get("eval_count"),
+        "load_ms": ms(chunk.get("load_duration")),
+        "prompt_ms": ms(chunk.get("prompt_eval_duration")),
+        "eval_ms": ms(chunk.get("eval_duration")),
+        "done_reason": chunk.get("done_reason"),
+    }
 
 
 def _prob(logprob: float | None) -> float | None:

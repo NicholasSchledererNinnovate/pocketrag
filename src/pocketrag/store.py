@@ -64,7 +64,7 @@ class VectorStore:
     def __init__(self, path: Path | str) -> None:
         self.path = str(path)
         # check_same_thread=False: the API server calls in from worker threads; it serialises
-        # access with a lock, see server.py.
+        # access with a lock, see api/state.py.
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.executescript(SCHEMA)
         self._matrix: np.ndarray | None = None
