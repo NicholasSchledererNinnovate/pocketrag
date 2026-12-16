@@ -23,6 +23,7 @@ x-app: &app
     - "host.docker.internal:host-gateway"   # makes the name work on Linux too
   volumes:
     - index:/index
+    - models:/models   # the attention model's weights, downloaded once
     - ${DOCS_DIR:-./data/fastapi-docs}:/docs:ro
 
 services:
@@ -44,3 +45,4 @@ services:
 
 volumes:
   index:
+  models:

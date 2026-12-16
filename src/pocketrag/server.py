@@ -32,13 +32,16 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .attention import MODEL as ATTN_MODEL
+from .attention import AttentionStore
+from .attention import available as attn_available
 from .config import Settings
 from .context import fit_context
 from .embeddings import build_embedder
@@ -219,6 +222,7 @@ def create_app(
         return (live if instrumented else plain)[slug]
 
     app = FastAPI(title="pocketrag", version=__version__)
+    attention = AttentionStore()
     app.state.bus = bus
     app.state.queue = queue
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -328,6 +332,33 @@ def create_app(
             "hybrid": [row(i, h) for i, h in enumerate(hybrid, 1)],
         }
 
+    @app.get("/attention/{rid}")
+    def attention_state(rid: str):
+        """Whether the small model has read this answer yet, and its tokens once it has."""
+        why = attn_available()
+        if why:
+            return {"state": "unavailable", "error": why, "model": ATTN_MODEL}
+        item = attention.get(rid)
+        if not item:
+            return {"state": "missing", "model": ATTN_MODEL}
+        out = {k: item.get(k) for k in ("state", "error", "ms", "first", "answer_offset")}
+        out["model"] = ATTN_MODEL
+        if item.get("state") == "ready":
+            out["tokens"] = item["tokens"]
+            out["layers"] = int(item["attn"].shape[0])
+        return out
+
+    @app.get("/attention/{rid}/at")
+    def attention_at(rid: str, pos: int = Query(0, ge=0), layer: int | None = Query(None)):
+        """Where the answer token at character `pos` looked: one weight per earlier token."""
+        item = attention.get(rid)
+        if layer is not None and item and item.get("state") == "ready":
+            layer = max(0, min(layer, item["attn"].shape[0] - 1))
+        out = attention.weights(rid, pos, layer)
+        if out is None:
+            raise HTTPException(409, "attention for this answer isn't ready")
+        return out
+
     @app.post("/ask")
     def ask(req: AskRequest):
         fn_tools = (tool_defs(req.tools, custom_tools_path)
@@ -376,7 +407,11 @@ def create_app(
                 # temperature 0 can otherwise repeat itself until the window is full.
                 # Without the tool list: Ollama can't report token probabilities alongside tools,
                 # and the tool results are already in the conversation.
-                yield from llm.stream(msgs, max_tokens=req.reserve or None)
+                answer = ""
+                for piece in llm.stream(msgs, max_tokens=req.reserve or None):
+                    answer += piece
+                    yield piece
+                attention.put(rid, msgs, answer)  # read real attention in the background
 
         if req.stream:
 

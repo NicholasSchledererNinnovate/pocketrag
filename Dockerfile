@@ -8,24 +8,27 @@ WORKDIR /src
 # Copy only what the install needs, so code edits don't bust the dependency layer.
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN /venv/bin/pip install '.[server,pdf]'
+# CPU-only torch (Docker on a Mac has no GPU anyway) keeps the image ~1 GB smaller than CUDA.
+RUN /venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch \
+ && /venv/bin/pip install '.[server,pdf,attention]'
 
 # ---- runtime stage: small image, non-root user, no compilers --------------------------
 FROM python:3.12-slim
 LABEL org.opencontainers.image.title="pocketrag" \
       org.opencontainers.image.description="Local RAG API: hybrid search, cited answers, eval harness" \
       org.opencontainers.image.licenses="MIT"
-RUN useradd --create-home --uid 10001 app && mkdir -p /index && chown app /index
+RUN useradd --create-home --uid 10001 app && mkdir -p /index /models && chown app /index /models
 COPY --from=build /venv /venv
 COPY --chown=app data /app/data
 COPY --chown=app eval /app/eval
 ENV PATH=/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     POCKETRAG_DB=/index/pocketrag.db \
+    HF_HOME=/models \
     POCKETRAG_OLLAMA_URL=http://host.docker.internal:11434
 WORKDIR /app
 USER app
-VOLUME ["/index"]
+VOLUME ["/index", "/models"]
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)" || exit 1
