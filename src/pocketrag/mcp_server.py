@@ -65,8 +65,8 @@ BUILTIN = [
 BUILTIN_NAMES = {t["name"] for t in BUILTIN}
 
 
-def custom_tools() -> list[dict]:
-    path = os.environ.get("POCKETRAG_MCP_TOOLS")
+def custom_tools(path: str | Path | None = None) -> list[dict]:
+    path = path or os.environ.get("POCKETRAG_MCP_TOOLS")
     if not path or not Path(path).is_file():
         return []
     try:
@@ -76,9 +76,9 @@ def custom_tools() -> list[dict]:
     return [t for t in tools if isinstance(t, dict) and t.get("name") not in BUILTIN_NAMES]
 
 
-def list_tools() -> list[dict]:
+def list_tools(custom_path: str | Path | None = None) -> list[dict]:
     return [*BUILTIN, *({k: t.get(k) for k in ("name", "description", "inputSchema")}
-                        for t in custom_tools())]
+                        for t in custom_tools(custom_path))]
 
 
 # -- tools -----------------------------------------------------------------------------
@@ -146,7 +146,7 @@ def _render(template: str, args: dict) -> str:
                   template)
 
 
-def call_tool(name: str, args: dict) -> str:
+def call_tool(name: str, args: dict, custom_path: str | Path | None = None) -> str:
     if name == "calculator":
         return str(calculate(str(args.get("expression", ""))))
     if name == "get_time":
@@ -160,7 +160,7 @@ def call_tool(name: str, args: dict) -> str:
         return _weather(str(args.get("city", "")))
     if name == "search_docs":
         return _search(str(args.get("query", "")), args.get("k", 3) or 3)
-    for t in custom_tools():
+    for t in custom_tools(custom_path):
         if t.get("name") == name:
             return _render(str(t.get("response", "")), args)
     raise KeyError(name)

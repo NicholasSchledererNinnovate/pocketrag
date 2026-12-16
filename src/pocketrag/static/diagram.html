@@ -324,7 +324,7 @@ pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-spa
 .skipnote{font-size:12px;color:var(--muted);border:1px dashed var(--hair-2);border-radius:8px;padding:8px 10px}
 
 /* final prompt */
-.pq{--pc:var(--app)} .psys{--pc:#9aa0ab} .pglue{--pc:#c9c5bb}
+.pq{--pc:var(--app)} .psys{--pc:#9aa0ab} .pglue{--pc:#c9c5bb} .ptool{--pc:#7a5af0}
 .pp1{--pc:#5fa37e} .pp2{--pc:#dc9a6c} .pp3{--pc:#9b86d4} .pp4{--pc:#4fa8b0} .pp5{--pc:#d58aa6} .pp6{--pc:#b5a14f} .pp7{--pc:#7f9a5a} .pp8{--pc:#c07a5a}
 .fpwrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}
 .fptext{margin:0;max-height:520px;overflow:auto;white-space:pre-wrap;font:11.5px/1.65 "IBM Plex Mono",monospace;background:var(--paper);
@@ -507,20 +507,21 @@ const NODES = {
   keyword:  {layer: 'retrieval',  cls: 'idx', title: 'Keyword search', sub: 'BM25 · SQLite FTS5'},
   fusion:   {layer: 'retrieval',  cls: 'idx', title: 'Fusion',         sub: 'reciprocal rank · top k'},
   prompt:   {layer: 'assembly',   cls: 'app', title: 'Final prompt',   sub: 'instructions + passages + question'},
+  tools:    {layer: 'generation', cls: 'app', title: 'Tools',          sub: 'calculator · clock · yours'},
   generate: {layer: 'generation', cls: 'mdl', title: 'Generate',       sub: 'qwen3 4B · Apple GPU'},
   answer:   {layer: 'generation', cls: 'app', title: 'Answer',         sub: 'cited · streamed'},
 };
 // Each step and the steps that feed it. Edges are drawn between whatever boxes these map to.
 const FEEDS = {extract: ['source'], chunk: ['extract'], embed_docs: ['chunk'], store: ['embed_docs'], tokens: ['chunk'], fts: ['tokens'],
   api: ['client'], embed: ['api'], vector: ['embed'], keyword: ['api'],
-  fusion: ['vector','keyword'], prompt: ['fusion'], generate: ['prompt'], answer: ['generate']};
+  fusion: ['vector','keyword'], prompt: ['fusion'], tools: ['prompt'], generate: ['prompt', 'tools'], answer: ['generate']};
 
 // ---- where each step runs --------------------------------------------------------
 const LOC = {
   browser: 'Your browser', api: 'api container', ollama: 'Ollama · runner GPU', volume: 'index volume', docs: 'docs folder'};
 const WHERE = {source: 'docs', files: 'docs', extract: 'api', chunk: 'api', embed_docs: 'ollama', vecstore: 'ollama', store: 'volume', tokens: 'api', fts: 'volume',
   client: 'browser', api: 'api', embed: 'ollama', vector: 'api', keyword: 'volume', retrieve: 'api', fusion: 'api',
-  prompt: 'api', generate: 'ollama', answer: 'api'};
+  prompt: 'api', tools: 'api', generate: 'ollama', answer: 'api'};
 const locChip = id => WHERE[id] ? `<span class="loc l-${WHERE[id]}">${LOC[WHERE[id]]}</span>` : '';
 // Which hops between machines/containers each step uses (see the Infrastructure layer).
 const HOPS_OF = {client: ['br-ts', 'ts-api'], api: ['ts-api'], embed: ['api-oll'], embed_docs: ['api-oll'], generate: ['api-oll'],
@@ -534,10 +535,11 @@ const SWITCHES = {
   instructions: {label: 'Instructions (system prompt)', off: 'No rule to stay in the passages or cite them: watch the citations disappear.'},
   generate:     {label: 'Language model', off: 'Retrieval runs, but nothing is written: you get the sources only.'},
   stream:       {label: 'Streaming', off: 'The answer arrives in one piece at the end, so the wait feels much longer.'},
+  tools:        {label: 'Tools', off: 'The model can only answer from the passages: no calculator, clock, weather or your own tools.'},
 };
 const sw = Object.assign(Object.fromEntries(Object.keys(SWITCHES).map(k => [k, true])), JSON.parse(localStorage.getItem('aa.switches') || '{}'));
 const SW_OF = {vector: ['vector'], keyword: ['keyword'], retrieve: ['vector', 'keyword'], prompt: ['context', 'instructions'],
-  generate: ['generate'], api: ['stream']};
+  generate: ['generate'], api: ['stream'], tools: ['tools']};
 // ---- which kind of search (retrieval) this RAG uses ---------------------------------
 const RAG = {
   keyword: {short: 'Keyword search', name: 'Keyword search', tag: 'sparse · BM25',
@@ -657,6 +659,8 @@ const INFO = {
     see: 'Switch it off and ask about an exact name such as BackgroundTasks: compare the hits.', code: 'store.py · keyword_search()'},
   fusion: {def: 'Reciprocal rank fusion: combining two ranked lists by summing 1 / (60 + rank).', job: 'Passages near the top of both lists win, without having to compare cosine scores with BM25 scores directly.',
     see: 'With either search off there is only one list, so fusion just passes it through.', code: 'retrieval.py · reciprocal_rank_fusion()'},
+  tools: {def: 'Tools: functions the model can ask the app to run, like a calculator or a clock.', job: 'The model is shown each ticked tool\'s name, description and inputs. If it asks for one, the app runs it and adds the result to the conversation, then the model writes its answer. These are the same tools as the Tools tab, called directly instead of through an MCP server.',
+    see: 'Ask "What is 37 × 91, and what time is it in Tokyo?" and watch this step light up. Untick a tool in the Tools tab and ask again.', code: 'tools.py · call_rounds()'},
   prompt: {def: 'The text the model actually reads.', job: 'A fixed instruction (answer only from the passages, cite them), the numbered passages, then the question.',
     see: 'Switch the passages off: the model answers from memory or says it doesn\'t know. Switch the instructions off: the citations disappear.', code: 'pipeline.py · build_messages()'},
   generate: {def: 'The language model writing the answer, one token (word piece) at a time.', job: 'qwen3 4B in Ollama on the GPU predicts each next token from the prompt and what it has written so far.',
@@ -759,10 +763,10 @@ function renderLayer(layer){
     body = open ? `<div class="stages">${stage('prompt', 6)}</div>` : `<div class="rows"><div class="row">${nodeHTML('prompt', 6)}</div></div>`;
   } else {
     body = open
-      ? `<div class="genview"><div class="node stage app ctxpanel"><div class="t"><span>Context the model can draw on</span></div>
+      ? `<div class="stages">${stage('tools', 7)}</div><div class="genview"><div class="node stage app ctxpanel"><div class="t"><span>Context the model can draw on</span></div>
            <div class="s">live: which passage each part of the answer uses</div><div class="detail" data-detail="ctx">${detail('ctx')}</div></div>
          ${stage('generate', 7)}<div class="ans">${stage('answer', 8)}</div></div>`
-      : `<div class="rows"><div class="row">${nodeHTML('generate', 7)}</div><div class="row">${nodeHTML('answer', 8)}</div></div>`;
+      : `<div class="rows"><div class="row">${nodeHTML('tools', 7)}${nodeHTML('generate', 8)}</div><div class="row">${nodeHTML('answer', 9)}</div></div>`;
   }
   sec.innerHTML = `<div class="lhead"><span class="ltitle">${label}</span>
       <button class="ltog" type="button" aria-expanded="${open}">${open ? 'Collapse' : 'Expand'}${chevron}</button></div>${body}`;
@@ -784,6 +788,7 @@ const STAGES = {
   retrieve: {cls: 'idx', title: '2 · Retrieve',sub: 'two searches, 30 candidates each'},
   fusion:   {cls: 'idx', title: '3 · Rerank',  sub: 'fuse the lists · build the prompt'},
   prompt:   {cls: 'app', title: '4 · Final prompt', sub: 'exactly what the model reads · colour = where each part came from'},
+  tools:    {cls: 'app', title: 'Tools · before the answer', sub: 'the model may ask for a tool; the app runs it and adds the result to the prompt'},
   generate: {cls: 'mdl', title: 'Generate · token by token', sub: 'qwen3 4B · each piece, its confidence and its sources'},
   answer:   {cls: 'app', title: 'Answer',      sub: 'streamed back with citations'},
 };
@@ -892,6 +897,7 @@ function promptSegments(messages){
   const HEAD = /^\[(\d+)\] source: (.*?) \| section: (.*)$/gm;
   for (const m of messages){
     if (m.role === 'system'){ segs.push({kind: 'sys', role: 'system', text: m.content}); continue; }
+    if (m.role === 'tool'){ segs.push({kind: 'tool', role: 'tool', name: m.tool_name, text: m.content}); continue; }
     const c = m.content, heads = [...c.matchAll(HEAD)];
     const qi = c.lastIndexOf('\n\nQuestion: ');
     if (!heads.length){
@@ -908,7 +914,7 @@ function promptSegments(messages){
   }
   return segs;
 }
-const segCls = sg => sg.kind === 'p' ? 'pp' + (((sg.n - 1) % 8) + 1) : {sys: 'psys', q: 'pq', glue: 'pglue'}[sg.kind];
+const segCls = sg => sg.kind === 'p' ? 'pp' + (((sg.n - 1) % 8) + 1) : {sys: 'psys', q: 'pq', glue: 'pglue', tool: 'ptool'}[sg.kind];
 function finalPrompt(){
   const p = data.prompt;
   if (data.prompt?.skipped) return skipNote(data.prompt.skipped);
@@ -917,7 +923,7 @@ function finalPrompt(){
   const total = segs.reduce((a, sg) => a + sg.text.length, 0) || 1;
   const parts = new Map();
   segs.forEach(sg => { const k = segCls(sg); const e = parts.get(k) || {cls: k, sg, chars: 0}; e.chars += sg.text.length; parts.set(k, e); });
-  const label = e => e.sg.kind === 'sys' ? 'Instructions (system prompt)' : e.sg.kind === 'q' ? 'Your question' : e.sg.kind === 'glue' ? 'Glue text (labels)' : `[${e.sg.n}] ${e.sg.section || e.sg.source}`;
+  const label = e => e.sg.kind === 'tool' ? 'Tool results' : e.sg.kind === 'sys' ? 'Instructions (system prompt)' : e.sg.kind === 'q' ? 'Your question' : e.sg.kind === 'glue' ? 'Glue text (labels)' : `[${e.sg.n}] ${e.sg.section || e.sg.source}`;
   const selN = selected?.rid === currentRid ? selected.n : null;
   const text = segs.map((sg, i) => `<span class="seg ${segCls(sg)}${sg.kind === 'p' && sg.n === selN ? ' sel' : ''}" data-seg="${i}"${sg.n ? ` data-pn="${sg.n}"` : ''}>${sg.role && sg.kind !== 'glue' ? `<span class="role">${esc(sg.role)}</span>` : ''}${sg.kind === 'glue' && sg.role ? `<span class="role">${esc(sg.role)}</span>` : ''}${esc(sg.text.replace(/^\n+|\n+$/g, ''))}</span>`).join('');
   fpSegs = segs;
@@ -932,6 +938,11 @@ function finalPrompt(){
 let fpSegs = [];
 function segInfo(sg){
   const d = data, cls = segCls(sg);
+  if (sg.kind === 'tool'){
+    const call = (d.toolsLog || []).find(x => x.state === 'call' && x.name === sg.name);
+    return `<h6 class="${cls}"><i></i>Tool result: ${esc(sg.name || '')}</h6><p>The model asked for this tool before answering. The app ran it and added what it returned to the conversation as a "tool" message, so the answer can use it.</p>
+      <dl><dt>Called with</dt><dd><code>${esc(JSON.stringify(call?.args || {}))}</code></dd><dt>From</dt><dd><code>tools.py · call_rounds()</code>, the same tools as the Tools tab</dd></dl>`;
+  }
   if (sg.kind === 'sys') return `<h6 class="${cls}"><i></i>Instructions</h6><p>A fixed system prompt, the same for every question: answer only from the passages, cite them as [n], and say "I don't know" otherwise.</p>
     <dl><dt>From</dt><dd><code>pipeline.py · SYSTEM_PROMPT</code></dd><dt>Effect</dt><dd>Switch it off on this node and the citations disappear.</dd></dl>`;
   if (sg.kind === 'q'){
@@ -1044,6 +1055,21 @@ function detail(id){
         <p class="muted">Passages high in both lists win. The top ${f.k} go into the final prompt, in this order, as [1] to [${f.k}].</p></div>`;
   }
   case 'prompt': return finalPrompt();
+  case 'tools': {
+    if (!sw.tools) return skipNote('Tools are switched off, so the model answers from the passages alone.');
+    const log = d.toolsLog || [];
+    if (!log.length) return wait(chatTools().length
+      ? `Offered on the next question: ${chatTools().join(', ')}. Change which ones in the Tools tab.`
+      : 'No tools are ticked in the Tools tab.');
+    const offered = log[0].offered || [];
+    const rows = log.filter(x => x.state !== 'start').map(x =>
+      x.state === 'decide' ? `<li><span class="mono">round ${x.round} · ${fmt(x.ms)}</span> ${x.wants.length ? `the model asks for <b>${x.wants.map(esc).join(', ')}</b>` : 'the model starts answering in words: no tool needed'}</li>`
+      : x.state === 'call' ? `<li><span class="mono">call</span> <code>${esc(x.name)}(${esc(JSON.stringify(x.args))})</code></li>`
+      : x.state === 'result' ? `<li class="${x.error ? 'err' : ''}"><span class="mono">result · ${fmt(x.took)}</span> <code>${esc(x.result.length > 300 ? x.result.slice(0, 300) + '…' : x.result)}</code></li>`
+      : x.state === 'end' ? `<li><span class="mono">done · ${fmt(x.ms)}</span> ${x.calls ? `${x.calls} tool ${x.calls === 1 ? 'call' : 'calls'}, added to the prompt as "tool" messages` : 'no tool calls'}</li>` : '').join('');
+    return `<p class="muted">Offered: ${offered.map(n => `<code>${esc(n)}</code>`).join(' ') || 'none'}. The model sees each tool's name, description and input schema. It either asks for tools or starts its answer.</p>
+      <ol class="toollog">${rows}</ol>`;
+  }
   case 'ctx': {
     if (!gen.passages.length) return wait(d.prompt ? 'Waiting for the model…' : 'Waiting for retrieval.');
     return `<p class="muted">~${d.prompt?.approx_tokens ?? '…'} tokens: a fixed instruction, these passages, then the question.</p>
@@ -1313,7 +1339,7 @@ function setMs(node, ms, err){
 }
 
 const DETAIL_OF = {client: ['client'], api: ['api'], embed: ['embed', 'client', 'prompt'], vector: ['retrieve'], keyword: ['retrieve', 'prompt'],
-  fusion: ['fusion'], prompt: ['prompt'], generate: ['generate', 'ctx'], answer: ['answer', 'client', 'prompt']};
+  fusion: ['fusion'], prompt: ['prompt'], tools: ['tools', 'prompt'], generate: ['generate', 'ctx'], answer: ['answer', 'client', 'prompt']};
 
 const INDEX_BOXES = new Set(['source', 'extract', 'chunk', 'embed_docs', 'store', 'tokens', 'fts', 'files', 'vecstore']);
 const INDEX_NODES = new Set(['ingest', 'source', 'extract', 'chunk', 'embed_docs', 'store']);
@@ -1355,12 +1381,15 @@ function onEvent(ev){
     if (node === 'generate' && state === 'first_token') rest.first_ms = rest.ms, delete rest.ms;
     if (node === 'generate' && state === 'start' && ev.passages) gen.passages = ev.passages.map(p => ({...p, cites: 0, copied: 0, sim: null}));
     data[node] = Object.assign(data[node] || {}, rest);
+    if (node === 'tools'){ if (state === 'start') data.toolsLog = []; (data.toolsLog ||= []).push({state, ...rest}); }
   }
 
   if (ev.state === 'start'){
     for (const f of FEEDS[ev.node] || []) if (r.seen.has(f)){ r.lit.add(f + '>' + ev.node); spark(f + '>' + ev.node); }
     r.active.add(ev.node); r.seen.add(ev.node);
     if (ev.path) r.path = ev.path;
+  } else if (ev.node === 'tools' && ev.state !== 'end' && ev.state !== 'error'){
+    // calls and results arrive while the step is still running
   } else if (ev.state === 'first_token'){
     if (mine) refreshDetail('generate');
     return;
@@ -1602,6 +1631,19 @@ q.addEventListener('keydown', e => {
 document.querySelectorAll('.sug').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
 $('composer').addEventListener('submit', e => { e.preventDefault(); if (q.value.trim()) ask(q.value.trim()); });
 
+// ---- the Tools tab's tools, offered to the chat model (search_docs is left out: retrieval already ran)
+let toolNames = [];
+const chatTools = () => { const off = new Set(JSON.parse(localStorage.getItem('aa.mcp.off') || '[]')); return toolNames.filter(n => n !== 'search_docs' && !off.has(n)); };
+async function loadToolNames(){ try { toolNames = (await (await fetch('/mcp/tools')).json()).tools.map(t => t.name); refreshDetail('tools'); } catch {} }
+AA.on(ev => { // show tool use inside the chat answer
+  if (ev.node !== 'tools' || (ev.state !== 'result')) return;
+  const st = chats.get(ev.rid); if (!st) return;
+  let box = st.am.querySelector('.toolsused');
+  if (!box){ box = div('toolsused'); st.am.insertBefore(box, st.am.lastChild); }
+  const call = ev.name;
+  box.appendChild(div('toolchip' + (ev.error ? ' err' : ''), `<span>used</span> <code>${esc(call)}</code> → ${esc(ev.result.length > 80 ? ev.result.slice(0, 80) + '…' : ev.result)}`));
+});
+
 // ---- several people in one chat: each has their own memory, and they can ask at the same time
 const NAMES = ['You', 'Sam', 'Priya', 'Alex', 'Mo'];
 const chatUsers = [{n: 0, name: 'You', history: [], busy: false}];
@@ -1636,6 +1678,7 @@ async function ask(question, user = cur){
   try {
     const res = await fetch('/ask', {method: 'POST', headers: {'content-type': 'application/json'}, signal: user.ctl.signal,
       body: JSON.stringify({question, stream: sw.stream, switches: {vector: sw.vector, keyword: sw.keyword, context: sw.context, instructions: sw.instructions, generate: sw.generate},
+        tools: sw.tools ? chatTools() : [],
         collection: AA.collection, history: AA.ctx.memory ? user.history : [], budget: AA.ctx.budget, reserve: AA.ctx.reserve, strategy: AA.ctx.strategy})});
     if (!res.ok) throw new Error(res.status === 422 ? 'That question could not be sent.' : res.status === 429 ? 'The model queue is full (see Load and queue). Try again in a moment.' : res.status === 404 ? 'That knowledge base no longer exists.' : 'Server error ' + res.status);
     st.question = question;
@@ -1693,7 +1736,7 @@ function route(){
   document.querySelectorAll('[data-route]').forEach(a => a.toggleAttribute('aria-current', a.dataset.route === view));
   document.title = 'pocketrag · ' + VIEWS[view];
   AA.emit({node: 'ui', state: 'view', view});
-  if (view === 'pipeline') requestAnimationFrame(() => { layoutWires(); drawInfra(); drawCtx(); });
+  if (view === 'pipeline'){ loadToolNames(); requestAnimationFrame(() => { layoutWires(); drawInfra(); drawCtx(); }); }
 }
 addEventListener('hashchange', route);
 
@@ -1737,6 +1780,7 @@ renderAll();
 swSummary();
 route();
 loadCollections();
+loadToolNames();
 renderUsers();
 syncSend();
 loadTopology();

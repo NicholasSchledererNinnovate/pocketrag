@@ -18,7 +18,7 @@
     <div class="cols mcpcols">
       <div class="ctl">
         <div><h2>Tools the MCP server offers</h2><ul class="toollist" id="mTools"><li class="note">Asking the server with tools/list…</li></ul>
-          <p class="note">Unticked tools aren't offered to the model. Fewer tools means a shorter prompt and fewer wrong choices.</p></div>
+          <p class="note">Unticked tools aren't offered to the model. Fewer tools means a shorter prompt and fewer wrong choices. The ticked tools (except search_docs) are also offered to the model in the Pipeline chat, as the Tools step.</p></div>
         <details class="card" id="mNewWrap"><summary><b>Add a custom tool</b></summary>
           <form class="form" id="mNew" style="margin-top:10px">
             <label>Name<input type="text" id="mName" placeholder="get_order_status" required pattern="[a-zA-Z][a-zA-Z0-9_-]{0,47}"></label>

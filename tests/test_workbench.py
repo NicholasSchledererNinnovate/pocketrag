@@ -167,3 +167,36 @@ def test_compare_runs_all_three_search_types(retriever, tmp_path):
         assert len(body[mode]) <= 3
         for row in body[mode]:
             assert {"id", "dense_rank", "keyword_rank", "matched"} <= set(row)
+
+
+class ToolLLM(FakeLLM):
+    """Asks for the calculator once, then answers."""
+
+    def tool_calls(self, messages, tools, max_tokens=None):
+        self.offered = [t["function"]["name"] for t in tools]
+        if any(m["role"] == "tool" for m in messages):
+            return [], {}
+        return [{"function": {"name": "calculator", "arguments": {"expression": "37*91"}}}], {}
+
+
+def test_chat_calls_tools_and_their_results_reach_the_prompt(retriever, tmp_path):
+    s = Settings(ollama_url="http://127.0.0.1:9", db_path=tmp_path / "main.db")
+    llm = ToolLLM()
+    c = TestClient(create_app(s, retriever=retriever, llm=llm))
+    body = c.post("/ask", json={"question": "What is 37*91?",
+                                "tools": ["calculator", "get_time", "search_docs"]}).json()
+    assert body["answer"]
+    assert llm.offered == ["calculator", "get_time"]  # search_docs: retrieval already ran
+    final = llm.calls[-1]
+    tool_msgs = [m for m in final if m["role"] == "tool"]
+    assert tool_msgs and tool_msgs[0]["content"] == "3367"
+    assert "call tools" in final[0]["content"]
+
+
+def test_chat_without_tools_offers_none(retriever, tmp_path):
+    s = Settings(ollama_url="http://127.0.0.1:9", db_path=tmp_path / "main.db")
+    llm = ToolLLM()
+    TestClient(create_app(s, retriever=retriever, llm=llm)).post(
+        "/ask", json={"question": "What does a rocket burn?"})
+    assert not hasattr(llm, "offered")
+    assert all(m["role"] != "tool" for m in llm.calls[-1])

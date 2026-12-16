@@ -34,7 +34,7 @@ class OllamaChat:
 
     def _payload(
         self, messages: list[dict], stream: bool, fmt: str | None, top: int = 0,
-        max_tokens: int | None = None,
+        max_tokens: int | None = None, tools: list[dict] | None = None,
     ) -> dict:
         payload: dict = {
             "model": self.model,
@@ -50,6 +50,8 @@ class OllamaChat:
             payload["format"] = fmt
         if max_tokens:
             payload["options"]["num_predict"] = max_tokens
+        if tools:
+            payload["tools"] = tools
         if top:  # per-token probabilities and the top alternatives (Ollama 0.12+)
             payload["logprobs"] = True
             payload["top_logprobs"] = top
@@ -61,7 +63,8 @@ class OllamaChat:
                 yield piece["text"]
 
     def stream_detailed(
-        self, messages: list[dict], top: int = 3, max_tokens: int | None = None
+        self, messages: list[dict], top: int = 3, max_tokens: int | None = None,
+        tools: list[dict] | None = None,
     ) -> Iterator[dict]:
         """Yield {"text", "p", "alts"}: each piece with its probability and the runner-up tokens.
 
@@ -69,7 +72,7 @@ class OllamaChat:
         empty text and a "usage" dict: Ollama's real token counts and timings for the call.
         """
         with self._client.stream(
-            "POST", "/api/chat", json=self._payload(messages, True, None, top, max_tokens)
+            "POST", "/api/chat", json=self._payload(messages, True, None, top, max_tokens, tools)
         ) as resp:
             if resp.status_code == 404:
                 raise RuntimeError(f"Model '{self.model}' not found. Run: ollama pull {self.model}")
@@ -94,6 +97,30 @@ class OllamaChat:
                     "alts": [[a.get("token", ""), _prob(a.get("logprob"))]
                              for a in first.get("top_logprobs", [])[:top]],
                 }
+
+    def tool_calls(self, messages: list[dict], tools: list[dict],
+                   max_tokens: int | None = None) -> tuple[list[dict], dict]:
+        """Ask with tools offered. Returns the tool calls the model wants, or [] if it starts
+        answering in words. Stops reading at the first word, so a plain answer costs little: the
+        real answer is then streamed with the same prompt, which Ollama has cached."""
+        calls: list[dict] = []
+        usage: dict = {}
+        with self._client.stream(
+            "POST", "/api/chat", json=self._payload(messages, True, None, 0, max_tokens, tools)
+        ) as resp:
+            resp.raise_for_status()
+            for line in resp.iter_lines():
+                if not line:
+                    continue
+                chunk = json.loads(line)
+                msg = chunk.get("message", {})
+                calls += msg.get("tool_calls") or []
+                if msg.get("content", "").strip() and not calls:
+                    break
+                if chunk.get("done"):
+                    usage = _usage(chunk)
+                    break
+        return calls, usage
 
     def complete(self, messages: list[dict], fmt: str | None = None) -> str:
         resp = self._client.post("/api/chat", json=self._payload(messages, False, fmt))

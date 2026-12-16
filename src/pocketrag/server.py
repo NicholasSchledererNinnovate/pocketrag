@@ -54,6 +54,8 @@ from .pipeline import SYSTEM_PROMPT, ChatModel, build_messages, cited_indices
 from .retrieval import Mode, Retriever, reciprocal_rank_fusion
 from .simulate import SimConfig, Simulator, default_questions
 from .store import Hit, VectorStore, fts_query
+from .tools import call_rounds
+from .tools import definitions as tool_defs
 from .trace import trace
 
 STATIC = Path(__file__).parent / "static"
@@ -89,6 +91,8 @@ class AskRequest(BaseModel):
                                description="Context window to plan for (tokens). Default: num_ctx")
     reserve: int = Field(512, ge=0, le=4096, description="Tokens kept free for the answer")
     strategy: Literal["oldest", "passages", "none"] = "oldest"
+    tools: list[str] = Field(default_factory=list, max_length=40,
+                             description="Tools the model may call before answering")
 
     def effective_mode(self) -> Mode | None:
         """None means no retrieval at all."""
@@ -160,6 +164,13 @@ async def _report_when_sent(body, bus: EventBus, rid: str, start: float, status:
         state = "end" if ok else "error"
         bus.publish("api", state, rid=rid, ms=ms, status=status)
         bus.publish("client", state, rid=rid, ms=ms, status=status)
+
+
+TOOLS_NOTE = (
+    "\n\nYou can also call tools. Use them for what the passages cannot give, such as "
+    "arithmetic, the current time, the weather or the user's own tools. When you use a tool's "
+    "result, say which tool it came from; it needs no [n] citation."
+)
 
 
 def _source(i: int, hit: Hit) -> dict:
@@ -318,6 +329,8 @@ def create_app(
 
     @app.post("/ask")
     def ask(req: AskRequest):
+        fn_tools = (tool_defs(req.tools, custom_tools_path)
+                    if req.tools and req.switches.generate else [])
         sw, mode = req.switches, req.effective_mode()
         for node, on in (("vector", sw.vector), ("keyword", sw.keyword)):
             if not on:
@@ -349,9 +362,18 @@ def create_app(
                        "The passages retrieval found are listed under Sources.")
                 return
             with queue.slot(lambda st, **d: bus.publish("queue", st, rid=rid, **d)):
+                msgs = messages
+                if fn_tools and msgs and msgs[0]["role"] == "system":
+                    msgs = [{"role": "system", "content": msgs[0]["content"] + TOOLS_NOTE},
+                            *msgs[1:]]
+                if fn_tools:  # the model may call tools first; their results join the prompt
+                    msgs = call_rounds(base_llm, msgs, fn_tools, custom_tools_path,
+                                       lambda node, state, **d: bus.publish(node, state, rid=rid,
+                                                                            **d),
+                                       max_tokens=req.reserve or None)
                 # The answer may use the room reserved for it, no more: a small model at
                 # temperature 0 can otherwise repeat itself until the window is full.
-                yield from llm.stream(messages, max_tokens=req.reserve or None)
+                yield from llm.stream(msgs, max_tokens=req.reserve or None, tools=fn_tools or None)
 
         if req.stream:
 
