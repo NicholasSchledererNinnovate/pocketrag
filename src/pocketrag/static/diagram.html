@@ -767,7 +767,7 @@ function renderGrid(){
     <div class="phase"><span class="phead">Each question</span><span class="msg">${m === 'none' ? 'no search is switched on' : 'searching with ' + RAG[m].name}</span></div>
     ${ROWS.filter(r => r.phase === 'ask').map(row).join('')}`;
   g.querySelectorAll('[data-ingest]').forEach(b => { b.disabled = !!idx.running; b.onclick = () => runIngest(b.dataset.ingest === '1'); });
-  dia.classList.toggle('showloc', showLoc);
+  dia.classList.toggle('showloc', showLoc); $('locTog').checked = showLoc;
   const ip = $('infraPanel'); ip.hidden = !showLoc;
   if (showLoc) ip.innerHTML = `<div class="lhead"><span class="ltitle">Infrastructure: where each part runs</span></div>${infraHTML()}`;
   if ($('ragtype')) renderRag();
