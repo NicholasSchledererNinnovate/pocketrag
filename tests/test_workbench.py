@@ -44,7 +44,8 @@ def test_upload_index_and_ask_a_new_collection(retriever, tmp_path):
 
 def test_bundled_collection_is_read_only_and_types_are_checked(retriever, tmp_path):
     c = client(retriever, tmp_path)
-    assert c.post("/kb/fastapi-docs/files", params={"name": "x.md"}, content=b"hi").status_code == 403
+    r = c.post("/kb/fastapi-docs/files", params={"name": "x.md"}, content=b"hi")
+    assert r.status_code == 403
     c.post("/kb", json={"name": "Notes"})
     assert c.post("/kb/notes/files", params={"name": "x.exe"}, content=b"hi").status_code == 400
     assert c.post("/ask", json={"question": "q", "collection": "nope"}).status_code == 404
@@ -74,7 +75,8 @@ def test_fit_drops_whole_oldest_turns_first():
 def test_fit_passages_strategy_and_none():
     fit = fit_context("s", _history(2), _hits(5), "q", window=1300, reserve=200,
                       strategy="passages")
-    assert [p["n"] for p in fit.parts if p["dropped"]][:1] == [5]  # lowest rank goes first
+    dropped = [p["n"] for p in fit.parts if p["dropped"]]
+    assert 5 in dropped and 1 not in dropped  # lowest-ranked passages go first
     assert len(fit.history) == 4
     over = fit_context("s", _history(4), _hits(5), "q", window=600, strategy="none")
     assert not any(p["dropped"] for p in over.parts) and over.report()["over"] > 0

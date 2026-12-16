@@ -115,9 +115,10 @@ def run_agent(question: str, *, ollama_url: str, model: str, enabled: list[str] 
              f"{client.pid})", {"command": [sys.executable, "-m", "pocketrag.mcp_server"],
                                 "transport": "stdio"})
     try:
-        req, t = client.make("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
-                                            "clientInfo": {"name": "pocketrag-host",
-                                                           "version": __version__}}), time.perf_counter()
+        req = client.make("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
+                                         "clientInfo": {"name": "pocketrag-host",
+                                                        "version": __version__}})
+        t = time.perf_counter()
         yield ev("host", "server", "rpc", "initialize: agree on a protocol version", req)
         resp = client.exchange(req)
         yield ev("server", "host", "result", "Server introduces itself and its capabilities", resp,
@@ -190,7 +191,8 @@ def run_agent(question: str, *, ollama_url: str, model: str, enabled: list[str] 
                 is_err = "error" in resp or resp.get("result", {}).get("isError")
                 yield ev("server", "host", "result", f"{fn.get('name')} returned "
                          f"{'an error' if is_err else str(len(text)) + ' characters'}", resp,
-                         round=rnd, ms=round((time.perf_counter() - t) * 1000, 1), error=bool(is_err))
+                         round=rnd, ms=round((time.perf_counter() - t) * 1000, 1),
+                         error=bool(is_err))
                 messages.append({"role": "tool", "content": text, "tool_name": fn.get("name")})
                 yield ev("host", "host", "append", "Add the result to the conversation as a "
                          "'tool' message", messages[-1], round=rnd)

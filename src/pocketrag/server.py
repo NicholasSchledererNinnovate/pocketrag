@@ -40,8 +40,8 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .config import Settings
 from .embeddings import build_embedder
-from .events import EventBus, InstrumentedRetriever, LLMProxy, current_rid, new_rid
 from .context import fit_context
+from .events import EventBus, InstrumentedRetriever, LLMProxy, current_rid, new_rid
 from .ingest import ingest as run_ingest
 from .kb import DEFAULT, KnowledgeBase
 from .llm import OllamaChat

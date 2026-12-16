@@ -206,7 +206,8 @@ def main() -> None:
         try:
             msg = json.loads(line)
         except ValueError:
-            resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+            resp = {"jsonrpc": "2.0", "id": None,
+                    "error": {"code": -32700, "message": "Parse error"}}
         else:
             resp = handle(msg)
         if resp is not None:
