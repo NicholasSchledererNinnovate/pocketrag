@@ -15,7 +15,7 @@
 
 /* pipeline: the chat as a full-height panel on the right */
 .view[data-view="pipeline"]{padding-top:0}
-.view[data-view="pipeline"] main{grid-template-columns:minmax(0,1fr) clamp(340px,29vw,620px);padding:0 0 0 clamp(12px,2.4vw,40px);gap:clamp(16px,2vw,40px)}
+.view[data-view="pipeline"] main{overflow-x:clip;grid-template-columns:minmax(0,1fr) clamp(340px,29vw,620px);padding:0 0 0 clamp(12px,2.4vw,40px);gap:clamp(16px,2vw,40px)}
 .view[data-view="pipeline"] .dia{padding-top:24px}
 .view[data-view="pipeline"] .chat{top:0;height:100vh;min-height:0;border-radius:0;border-width:0 0 0 1px}
 @media (max-width:900px){.view[data-view="pipeline"] main{grid-template-columns:minmax(0,1fr);padding:0 12px}
@@ -375,6 +375,9 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 /* the search comparison needs the full width for its three columns */
 .sdetail[data-row-detail="5"]{padding-left:0}
 .sdetail .ragsec{grid-column:1/-1}
+
+/* row 5: one panel per lane, side by side like the lanes above them */
+.sdetail[data-row-detail="5"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 /* ---- stage grid, narrow containers (last, so it wins over the rules above) ---- */
 @container (max-width:760px){.sdetail{padding-left:0}}
