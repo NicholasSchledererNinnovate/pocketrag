@@ -131,7 +131,7 @@ function cmpHTML(c){
     : `keyword ${r.keyword_rank ? '#' + r.keyword_rank : '–'} · vector ${r.dense_rank ? '#' + r.dense_rank : '–'}`;
   const col = x => `<div class="cmpcol ${x === ragMode() ? 'sel' : ''}"><h4><span>${RAG[x].name}</span><span class="mono">${ms[x]}</span></h4>${how[x]}
     <ol>${c[x].map(r => { const path = String(r.section || r.source).split(' > '), last = path.pop();
-      return `<li data-cid="${esc(r.id)}" title="${esc(r.section)}">${path.length ? `<span class="path">${esc(path.join(' › '))} ›</span>` : ''}<b>${esc(last)}</b>
+      return `<li data-cid="${esc(r.id)}" title="${esc(r.section)}">${path.length ? `<span class="path">${esc(path.at(-1))} ›</span>` : ''}<b>${esc(last)}</b>
       <span class="mono">${esc(r.source)} · ${other(r, x)}</span>
       ${r.matched.length ? `<span class="words">words in it: ${r.matched.map(t => `<code>${esc(t)}</code>`).join(' ')}</span>` : '<span class="words">none of the question\'s words</span>'}</li>`; }).join('') || '<li class="muted">Nothing found.</li>'}</ol></div>`;
   return `<div class="cmpgrid">${col('keyword')}${col('dense')}${col('hybrid')}</div>`;
