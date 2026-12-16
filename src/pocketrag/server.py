@@ -167,9 +167,10 @@ async def _report_when_sent(body, bus: EventBus, rid: str, start: float, status:
 
 
 TOOLS_NOTE = (
-    "\n\nYou can also call tools. Use them for what the passages cannot give, such as "
-    "arithmetic, the current time, the weather or the user's own tools. When you use a tool's "
-    "result, say which tool it came from; it needs no [n] citation."
+    "\n\nYou can also call tools, for what the passages cannot give: arithmetic, the current "
+    "time, the weather or the user's own tools. A fact from a tool is never cited with [n]: "
+    "write the tool's name in brackets after it instead, like (calculator). Cite [n] only for "
+    "facts taken from that passage."
 )
 
 
