@@ -67,7 +67,7 @@ docker compose up -d
 git config receive.denyCurrentBranch updateInstead
 ```
 
-Then from your laptop: `git remote add server you@mac:ai-architects` and `git push server`.
+Then from your laptop: `git remote add server you@mac:pocketrag` and `git push server`.
 The push updates the files on the server, and uvicorn restarts the API within about a second.
 Rebuild (`docker compose up -d --build`) only when `pyproject.toml` changes, and re-index
 (`docker compose run --rm ingest`) when the documents change.

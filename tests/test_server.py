@@ -59,7 +59,7 @@ def test_events_report_each_step(retriever):
 
 def test_diagram_and_console_pages(retriever):
     c = client(retriever)
-    assert "AI Architects" in c.get("/").text
+    assert "pocketrag" in c.get("/").text
     assert c.get("/console").status_code == 200
 
 
