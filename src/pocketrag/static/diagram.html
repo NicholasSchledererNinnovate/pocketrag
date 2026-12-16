@@ -951,7 +951,7 @@ function detail(id){
   case 'prompt': return finalPrompt();
   case 'ctx': {
     if (!gen.passages.length) return wait(d.prompt ? 'Waiting for the model…' : 'Waiting for retrieval.');
-    return `<p class="muted">~${p?.approx_tokens ?? '…'} tokens: a fixed instruction, these passages, then the question.</p>
+    return `<p class="muted">~${d.prompt?.approx_tokens ?? '…'} tokens: a fixed instruction, these passages, then the question.</p>
       <ol class="ctxlist">${gen.passages.map(ctxItem).join('')}</ol>
       <p class="muted">The bar compares how close in meaning the sentence just written is to each passage (longest = closest).</p>`;
   }
