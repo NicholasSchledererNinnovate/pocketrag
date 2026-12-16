@@ -689,7 +689,7 @@ function detail(id){
       return `<tr><td>${i + 1}</td><td title="${esc(r.source)} · ${esc(r.section)}">${esc(r.section || r.source)}</td>
         <td class="ln dn">${r.vector_rank ? `#${r.vector_rank} <span>${v.toFixed(4)}</span>` : '<span>–</span>'}</td>
         <td class="ln sp">${r.keyword_rank ? `#${r.keyword_rank} <span>${k.toFixed(4)}</span>` : '<span>–</span>'}</td>
-        <td class="sum"><span class="fbar"><i class="dn" style="flex:${v}"></i><i class="sp" style="flex:${k}"></i><i style="flex:${Math.max(0, top - v - k)}"></i></span>${r.score.toFixed(4)}</td></tr>`; }).join('');
+        <td class="sum"><span class="fbar"><i class="dn" style="width:${(v / top * 100).toFixed(1)}%"></i><i class="sp" style="width:${(k / top * 100).toFixed(1)}%"></i></span>${r.score.toFixed(4)}</td></tr>`; }).join('');
     return `<table class="fusetbl"><thead><tr><th>#</th><th>Passage</th><th class="ln dn">Vector rank · 1/(${c}+r)</th><th class="ln sp">Keyword rank · 1/(${c}+r)</th><th>Sum</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="muted">Blue comes from the vector list, amber from the keyword list. A passage both searches found gets two shares, so it usually beats one that only one search found, even at rank #1. The top ${f.k} go into the prompt in this order.</p>`;
   }

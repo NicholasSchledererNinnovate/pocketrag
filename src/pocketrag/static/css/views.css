@@ -393,4 +393,5 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
   .sdetail{grid-template-columns:minmax(0,1fr);padding:6px 0 18px}
   .sdetail .genview{grid-template-columns:minmax(0,1fr)}
   .sdetail .genview .ans{grid-column:1}
-}
+}/* cards sit above the wires, so a wire never runs across a card's text */
+.sgrid .node.g{z-index:2}
