@@ -868,7 +868,11 @@ const attnByRid = new Map();
 let attnLayer = null; // null = all layers averaged
 const attnCur = () => attnByRid.get(currentRid);
 const tokPos = i => gen.toks.slice(0, i).reduce((n, t) => n + t.text.length, 0);
-const ATTN_HEAT = Array.from({length: 256}, (_, i) => i < 5 ? '' : heat(i / 255, 1));
+// Each prompt part keeps its own colour (passages match the Final prompt and context list);
+// how strongly a word was looked at sets how much of that colour shows.
+const ATTN_TINT = Array.from({length: 256}, (_, i) => i < 5 ? '' : `color-mix(in srgb, var(--pc) ${Math.round(12 + i / 255 * 78)}%, transparent)`);
+const attnPartCls = k => k.startsWith('passage:') ? 'pp' + (((+k.slice(8) - 1) % 8) + 1)
+  : ({system: 'psys', question: 'pq', glue: 'pglue', tool: 'ptool', history: 'phist', answer: 'pans'})[k] || 'pglue';
 const ATTN_STEPS = [['loading model', 'Load the attention model', 'the first time downloads about 1.2 GB'],
   ['reading', 'Re-read the prompt and the answer', 'one pass of Qwen3 0.6B on the CPU, a few seconds'],
   ['packing', 'Work out every layer', 'what each answer word looked at, per layer'],
@@ -928,12 +932,14 @@ function attnBuild(a){
   const el = document.createElement('div');
   const opts = ['<option value="">All layers (average)</option>', ...Array.from({length: a.layers}, (_, i) => `<option value="${i}"${attnLayer === i ? ' selected' : ''}>Layer ${i + 1} of ${a.layers}</option>`)].join('');
   el.innerHTML = ATTN_HEAD(a) + `<div class="attnbar"><select aria-label="Layer">${opts}</select>
-      <span class="muted attnwho">Hover a word of the answer.</span><span class="muted">read in ${fmt(a.ms)}</span></div>
+      <span class="muted attnwho">Hover an underlined word of the answer.</span><span class="muted">read in ${fmt(a.ms)}</span>
+      <span class="attnhint"><span class="hv">word</span> responds to hover <span class="ro">word</span> colour only</span></div>
     <div class="attngrid"><div class="attnshare"></div>
-      <div class="attntext">${a.tokens.map((t, i) => `<span class="at k-${t.k}" data-ti="${i}">${esc(t.t)}</span>`).join('')}</div></div>
+      <div class="attntext"><div class="attndiv ro">Prompt the model read · colour only</div>${a.tokens.map((t, i) =>
+        `${i === a.first ? '<div class="attndiv hv">Answer · hover any underlined word</div>' : ''}<span class="at k-${t.k} ${attnPartCls(t.k === 'passage' ? 'passage:' + t.n : t.k)}${i >= a.first ? ' hov' : ''}" data-ti="${i}">${esc(t.t)}</span>`).join('')}</div></div>
     <p class="muted">Each answer word is written by looking back at every earlier word; the colour shows how much this word looked at each one. The very first token always soaks up a large share (an “attention sink”), so it is left out and the rest add up to 100%.</p>`;
   a.text = el.querySelector('.attntext'); a.who = el.querySelector('.attnwho'); a.shareEl = el.querySelector('.attnshare');
-  a.spans = a.text.children; a.painted = new Int16Array(a.spans.length).fill(-1); a.qEl = null;
+  a.spans = a.text.querySelectorAll('.at'); a.painted = new Int16Array(a.spans.length).fill(-1); a.qEl = null;
   a.text.addEventListener('scroll', () => { a.scroll = a.text.scrollTop; }, {passive: true});
   a.text.addEventListener('mouseover', e => {
     const ti = +e.target.closest?.('.at')?.dataset.ti;
@@ -967,14 +973,14 @@ function attnPaint(){
     if (a.painted[i] === lvl) continue;
     if (a.painted[i] === -2 || lvl === -2) sp[i].classList.toggle('after', lvl === -2);
     a.painted[i] = lvl;
-    sp[i].style.background = lvl >= 0 ? ATTN_HEAT[lvl] : '';
+    sp[i].style.background = lvl >= 0 ? ATTN_TINT[lvl] : '';
   }
   a.qEl?.classList.remove('qtok'); a.qEl = sp[q]; a.qEl?.classList.add('qtok');
   const tok = a.tokens[q].t;
   a.who.innerHTML = `<b>“${esc(tok.trim() || (tok.includes("\n") ? "↵" : "␣"))}”</b> · sink ${pct(v.sink[a.row])}`;
   a.share = Object.fromEntries(v.parts.map((p, i) => [p, v.share[a.row][i]]));
   const top = Object.entries(a.share).sort((x, y) => y[1] - x[1]).slice(0, 9), hi = top[0]?.[1] || 1;
-  a.shareEl.innerHTML = top.map(([k, val]) => `<div class="ash"><span>${esc(SEG_LABEL(k))}</span><i style="transform:scaleX(${val / hi})"></i><b>${pct(val)}</b></div>`).join('');
+  a.shareEl.innerHTML = top.map(([k, val]) => `<div class="ash ${attnPartCls(k)}"><span><s></s>${esc(SEG_LABEL(k))}</span><i style="transform:scaleX(${val / hi})"></i><b>${pct(val)}</b></div>`).join('');
   document.querySelectorAll('.ctxlist li[data-pn] .attnw').forEach(w => { w.innerHTML = attnShareOf(+w.closest('li').dataset.pn); });
   if (a.follow){ // hovering the answer above: bring the word it looked at most into view
     let best = 0; for (let i = 1; i < h.length; i++) if (h[i] > h[best]) best = i;

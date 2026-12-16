@@ -335,13 +335,23 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .ash{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:2px 8px;align-items:center}
 .ash span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ash b{font:500 11px "IBM Plex Mono",monospace;text-align:right;grid-row:1/3;grid-column:2}
-.ash i{display:block;height:4px;border-radius:2px;background:var(--mdl);transform-origin:left;transition:transform var(--dur-open) var(--ease-out-soft)}
+.ash s{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--pc);margin-right:7px;vertical-align:-1px}
+.ash i{display:block;height:4px;border-radius:2px;background:var(--pc);transform-origin:left;transition:transform var(--dur-open) var(--ease-out-soft)}
 .attntext{max-height:440px;overflow:auto;position:relative;font:12px/1.75 "IBM Plex Mono",monospace;white-space:pre-wrap;word-break:break-word;
   border:1px solid var(--hair);border-radius:8px;padding:10px 12px;background:var(--card)}
 .attntext .at{border-radius:2px;transition:background-color var(--dur-tint) var(--ease-out-soft)}
 .attntext .k-glue{color:var(--muted)}
 .attntext .k-answer{color:var(--ink);font-family:inherit}
-.attntext .at[data-apos]{cursor:default}
+.attntext .at{cursor:default}
+/* answer words are the only hover targets: underlined, pointer, a ring on hover */
+.attntext .at.hov{cursor:pointer;text-decoration:underline dotted color-mix(in srgb,var(--ink) 55%,transparent);text-decoration-thickness:1.5px;text-underline-offset:4px}
+.attntext .at.hov:hover{box-shadow:0 0 0 1.5px var(--ink)}
+.attndiv{display:block;font:500 10.5px/1 "Instrument Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:6px 0;margin:2px 0 6px;border-bottom:1px solid var(--hair);color:var(--muted)}
+.attndiv.hv{margin-top:14px;color:var(--ink);border-bottom:1.5px dotted color-mix(in srgb,var(--ink) 55%,transparent)}
+.attnhint{display:inline-flex;gap:6px;align-items:baseline;font-size:12px;color:var(--muted);margin-left:auto}
+.attnhint .hv,.attnhint .ro{font:12px "IBM Plex Mono",monospace;padding:0 3px;border-radius:3px}
+.attnhint .hv{color:var(--ink);text-decoration:underline dotted;text-underline-offset:3px;box-shadow:0 0 0 1px var(--ink)}
+.attnhint .ro{color:var(--muted);background:var(--hair);margin-left:8px}
 .attntext .at.after{color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .attntext .at.qtok{background:var(--ink)!important;color:var(--card);transition:none}
 .attnsteps{list-style:none;margin:14px 0 12px;padding:0;display:grid;gap:9px;counter-reset:s}

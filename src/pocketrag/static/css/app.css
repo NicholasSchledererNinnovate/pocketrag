@@ -300,7 +300,7 @@ pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-spa
 .skipnote{font-size:12px;color:var(--muted);border:1px dashed var(--hair-2);border-radius:8px;padding:8px 10px}
 
 /* final prompt */
-.pq{--pc:var(--app)} .psys{--pc:#9aa0ab} .pglue{--pc:#c9c5bb} .ptool{--pc:#7a5af0}
+.phist{--pc:#5d7fbf} .pans{--pc:#d9622b} .pq{--pc:var(--app)} .psys{--pc:#9aa0ab} .pglue{--pc:#c9c5bb} .ptool{--pc:#7a5af0}
 .pp1{--pc:#5fa37e} .pp2{--pc:#dc9a6c} .pp3{--pc:#9b86d4} .pp4{--pc:#4fa8b0} .pp5{--pc:#d58aa6} .pp6{--pc:#b5a14f} .pp7{--pc:#7f9a5a} .pp8{--pc:#c07a5a}
 /* the prompt text always gets most of the width; the make-up legend stacks under it when narrow */
 [data-detail="prompt"]{container-type:inline-size}
