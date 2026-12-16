@@ -263,6 +263,56 @@ pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-spa
 .ctxl{fill:none;stroke-width:1.4;stroke-linecap:round;transition:opacity var(--dur-open) var(--ease-out-soft)}
 .ctxl.cite{stroke:var(--app)} .ctxl.copy{stroke:var(--idx)} .ctxl.meaning{stroke:var(--mdl);stroke-dasharray:3 3}
 
+/* where things run */
+.l-browser{--lc:var(--app)} .l-api{--lc:#8a8f9c} .l-ollama{--lc:var(--mdl)} .l-volume{--lc:var(--idx)} .l-docs{--lc:#9bbfa9}
+.loc{display:inline-flex;align-items:center;gap:5px;font:10px "IBM Plex Mono",monospace;color:var(--muted);white-space:nowrap}
+.loc::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--lc)}
+.node .locrow{margin-top:5px}
+.infra{display:grid;grid-template-columns:minmax(150px,190px) 1fr;gap:20px 64px;align-items:start}
+.ibox{border:1px solid var(--hair-2);border-radius:12px;padding:10px 12px;background:var(--card);display:grid;gap:2px;position:relative;
+  transition:border-color var(--dur-hover) var(--ease-out-soft),background var(--dur-hover) var(--ease-out-soft)}
+.ibox>b{font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:6px}
+.ibox>b::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--lc,transparent)}
+.ibox>small{font:10.5px/1.45 "IBM Plex Mono",monospace;color:var(--muted)}
+.ibox.host{background:transparent;border-style:dashed;gap:10px}
+.ibox.host>b::before,.ibox.vm>b::before{display:none}
+.ibox.vm{background:color-mix(in srgb,var(--paper) 60%,var(--card));gap:10px}
+.irow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 40px}
+.ibox.on{border-color:var(--lc);background:color-mix(in srgb,var(--lc) 12%,var(--card))}
+.ibox .cnt{font:10px "IBM Plex Mono",monospace;color:var(--muted)}
+.hop{fill:none;stroke:var(--hair-2);stroke-width:1.3;stroke-dasharray:3 3}
+.hop.on{stroke:var(--ink);stroke-dasharray:none}
+.hoplbl{font:10px "IBM Plex Mono",monospace;fill:var(--muted)}
+.edge.cross{stroke-dasharray:2 4}
+.infra-sum{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;font-size:12.5px;color:var(--muted)}
+
+/* about cards and switches */
+.node .t .acts{display:inline-flex;align-items:center;gap:6px}
+.ibtn{all:unset;cursor:pointer;width:16px;height:16px;border-radius:50%;border:1px solid var(--hair-2);display:inline-grid;place-items:center;
+  font:italic 500 10px Georgia,serif;color:var(--muted);transition:color var(--dur-tint) var(--ease-out-soft),border-color var(--dur-tint) var(--ease-out-soft)}
+.ibtn:hover,.ibtn[aria-expanded="true"]{color:var(--ink);border-color:var(--ink)}
+.ibtn:focus-visible,.sw:focus-visible{outline:2px solid var(--app);outline-offset:2px}
+.sw{all:unset;cursor:pointer;width:24px;height:14px;border-radius:7px;background:var(--c);position:relative;flex:none;
+  transition:background var(--dur-hover) var(--ease-out-soft)}
+.sw::after{content:"";position:absolute;top:2px;left:12px;width:10px;height:10px;border-radius:50%;background:var(--card);
+  transition:transform var(--dur-hover) var(--ease-out-soft)}
+.sw[aria-checked="false"]{background:var(--hair-2)}
+.sw[aria-checked="false"]::after{transform:translateX(-10px)}
+.node.off{border-style:dashed;background:var(--paper)}
+.node.off>.t>span:first-child,.node.off>.s{filter:opacity(.5)}
+.node.withinfo{width:320px}
+.node.sm.withinfo{width:300px}
+.about{display:grid;gap:7px;margin-top:10px;padding-top:10px;border-top:1px solid var(--hair);font-size:12px;line-height:1.5;
+  animation:drop var(--dur-open) var(--ease-out-soft) both}
+@keyframes drop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.about p{margin:0}
+.about h5{margin:0;font-size:10px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--k)}
+.about .code{font:10.5px "IBM Plex Mono",monospace;color:var(--muted)}
+.about .swrow{display:flex;gap:8px;align-items:flex-start;background:var(--paper);border:1px solid var(--hair);border-radius:8px;padding:8px}
+.swsum{font-size:12.5px;color:var(--muted)}
+.swsum button{all:unset;cursor:pointer;color:var(--app-ink);text-decoration:underline;text-underline-offset:2px}
+.skipnote{font-size:12px;color:var(--muted);border:1px dashed var(--hair-2);border-radius:8px;padding:8px 10px}
+
 /* tracing a passage */
 .sel{background:var(--t);border-radius:6px;box-shadow:0 0 0 3px var(--t)}
 table.rrf tr.sel td{background:var(--t)}
@@ -299,7 +349,7 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
 
 <main>
 <div class="dia" id="dia" aria-label="System diagram: a request flows from the client through the API, retrieval and the language model, and the answer streams back.">
-  <svg class="wires" id="wires" aria-hidden="true"><g id="edges"></g><g id="glows"></g><g id="ctx"></g></svg>
+  <svg class="wires" id="wires" aria-hidden="true"><g id="edges"></g><g id="glows"></g><g id="ctx"></g><g id="infra"></g></svg>
   <div class="playbar" role="group" aria-label="Playback">
     <span>Playback</span>
     <div class="seg" role="radiogroup" aria-label="Speed">
@@ -310,7 +360,9 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
     <button type="button" class="pbtn" id="nextBtn" disabled>Next step →</button>
     <button type="button" class="pbtn" id="replayBtn" disabled>Replay last question</button>
     <span id="qcount" aria-live="polite"></span>
+    <span class="swsum" id="swsum"></span>
   </div>
+  <section class="layer" data-layer="infra"></section>
   <section class="layer" data-layer="indexing"></section>
   <section class="layer" data-layer="interface"></section>
   <section class="layer" data-layer="retrieval"></section>
@@ -385,9 +437,85 @@ const FEEDS = {extract: ['source'], chunk: ['extract'], embed_docs: ['chunk'], s
   api: ['client'], embed: ['api'], vector: ['embed'], keyword: ['api'],
   fusion: ['vector','keyword'], prompt: ['fusion'], generate: ['prompt'], answer: ['generate']};
 
+// ---- where each step runs --------------------------------------------------------
+const LOC = {
+  browser: 'Your browser', api: 'api container', ollama: 'Ollama · runner GPU', volume: 'index volume', docs: 'docs folder'};
+const WHERE = {source: 'docs', files: 'docs', extract: 'api', chunk: 'api', embed_docs: 'ollama', vecstore: 'ollama', store: 'volume',
+  client: 'browser', api: 'api', embed: 'ollama', vector: 'api', keyword: 'volume', retrieve: 'api', fusion: 'api',
+  prompt: 'api', generate: 'ollama', answer: 'api'};
+const locChip = id => WHERE[id] ? `<span class="loc l-${WHERE[id]}">${LOC[WHERE[id]]}</span>` : '';
+// Which hops between machines/containers each step uses (see the Infrastructure layer).
+const HOPS_OF = {client: ['br-ts', 'ts-api'], api: ['ts-api'], embed: ['api-oll'], embed_docs: ['api-oll'], generate: ['api-oll'],
+  keyword: ['api-vol'], store: ['api-vol'], source: ['docs-api'], extract: ['docs-api']};
+
+// ---- switches: turn parts of the pipeline off to see what each contributes -------
+const SWITCHES = {
+  vector:       {label: 'Vector search', off: 'Only keyword search runs; the question is never embedded.'},
+  keyword:      {label: 'Keyword search', off: 'Only vector search runs; exact names and rare words are easier to miss.'},
+  context:      {label: 'Passages in the prompt', off: 'The model gets the question alone and answers from memory (or says it doesn\'t know).'},
+  instructions: {label: 'Instructions (system prompt)', off: 'No rule to stay in the passages or cite them: watch the citations disappear.'},
+  generate:     {label: 'Language model', off: 'Retrieval runs, but nothing is written: you get the sources only.'},
+  stream:       {label: 'Streaming', off: 'The answer arrives in one piece at the end, so the wait feels much longer.'},
+};
+const sw = Object.assign(Object.fromEntries(Object.keys(SWITCHES).map(k => [k, true])), JSON.parse(localStorage.getItem('aa.switches') || '{}'));
+const SW_OF = {vector: ['vector'], keyword: ['keyword'], retrieve: ['vector', 'keyword'], prompt: ['context', 'instructions'],
+  generate: ['generate'], api: ['stream']};
+function isOff(id){
+  if (id === 'embed') return !sw.vector;
+  if (id === 'fusion') return !(sw.vector && sw.keyword);
+  if (id === 'answer') return !sw.generate;
+  if (id === 'retrieve') return !sw.vector && !sw.keyword;
+  return (SW_OF[id] || []).length === 1 && !sw[SW_OF[id][0]];
+}
+
+// ---- what each step is for --------------------------------------------------------
+const INFO = {
+  source: {def: 'The documents the system is allowed to answer from.', job: 'Lists every Markdown, text or PDF file under the docs folder, which the api container reads through a read-only mount.',
+    see: 'Add a file to the folder and press Index changes: only that file goes through the rest of the pipeline.', code: 'loaders.py · iter_documents()'},
+  extract: {def: 'Turning a file into plain text.', job: 'Reads Markdown as text and pulls the text layer out of PDFs, so every later step works on the same kind of input.',
+    see: 'Expand Indexing to see the raw text of the file being read.', code: 'loaders.py · _read_pdf()'},
+  chunk: {def: 'Splitting a document into passages of a few hundred words.', job: 'Search returns passages, not whole files. Each chunk stays under one heading and keeps the heading path, so it still makes sense on its own.',
+    see: 'Smaller chunks give sharper matches but less context per passage. The chunk list shows the heading path carried with each one.', code: 'chunking.py · chunk_document()'},
+  embed_docs: {def: 'An embedding: a list of 768 numbers that captures what a passage means.', job: 'Sends each chunk to nomic-embed-text in Ollama, on the runner\'s GPU, outside the container.',
+    see: 'This is the slow part of indexing: watch the Embed box time each file.', code: 'embeddings.py · OllamaEmbedder.embed_documents()'},
+  store: {def: 'The index: where passages and their vectors are kept for searching.', job: 'Writes each chunk\'s text into a SQLite full-text (FTS5) table and its vector into a vectors table, in one file on a Docker volume that survives restarts.',
+    see: 'Index changes skips files whose content hash hasn\'t changed, so re-indexing is instant.', code: 'store.py · VectorStore.replace_document()'},
+  client: {def: 'Whoever asks: this page, curl, or another program.', job: 'Sends the question over HTTP and reads the answer back as a stream of events.',
+    see: 'Your browser is on another machine: the request crosses Tailscale to reach the runner.', code: 'static/diagram.html · ask()'},
+  api: {def: 'The web server that runs the pipeline.', job: 'FastAPI in a Docker container. It checks the request, runs retrieval, builds the prompt, calls the model and streams the answer back as Server-Sent Events.',
+    see: 'Switch streaming off to feel the difference: the same answer, but nothing until the end.', code: 'server.py · ask()'},
+  embed: {def: 'Turning the question into the same kind of 768 numbers as the passages.', job: 'Makes the question comparable with every passage by meaning, not wording. Runs in Ollama on the GPU, reached over HTTP from the container.',
+    see: 'Switch vector search off and this step is skipped entirely.', code: 'embeddings.py · embed_query()'},
+  vector: {def: 'Vector search: finding passages whose numbers point the same way as the question\'s (cosine similarity).', job: 'Catches passages that mean the same thing in different words, like "allow my frontend" and "CORS".',
+    see: 'Switch it off and ask about something phrased differently from the docs: the right passage often drops out.', code: 'store.py · dense_search()'},
+  keyword: {def: 'Keyword search (BM25): ranking passages by how often, and how rarely, the question\'s words appear.', job: 'Catches exact names, like a function or parameter, that meaning-based search can blur.',
+    see: 'Switch it off and ask about an exact name such as BackgroundTasks: compare the hits.', code: 'store.py · keyword_search()'},
+  fusion: {def: 'Reciprocal rank fusion: combining two ranked lists by summing 1 / (60 + rank).', job: 'Passages near the top of both lists win, without having to compare cosine scores with BM25 scores directly.',
+    see: 'With either search off there is only one list, so fusion just passes it through.', code: 'retrieval.py · reciprocal_rank_fusion()'},
+  prompt: {def: 'The text the model actually reads.', job: 'A fixed instruction (answer only from the passages, cite them), the numbered passages, then the question.',
+    see: 'Switch the passages off: the model answers from memory or says it doesn\'t know. Switch the instructions off: the citations disappear.', code: 'pipeline.py · build_messages()'},
+  generate: {def: 'The language model writing the answer, one token (word piece) at a time.', job: 'qwen3 4B in Ollama on the GPU predicts each next token from the prompt and what it has written so far.',
+    see: 'Expand Generation to see each token\'s confidence and the passages it draws on.', code: 'llm.py · OllamaChat.stream_detailed()'},
+  answer: {def: 'The finished reply, with [n] citations pointing at passages.', job: 'Streamed back to the client token by token; the citations are checked against the passages that were really sent.',
+    see: 'Click a citation in the chat to trace that passage back through every step.', code: 'pipeline.py · cited_indices()'},
+};
+INFO.files = INFO.source; INFO.vecstore = INFO.embed_docs; INFO.retrieve = {def: 'Retrieval: finding the passages most likely to answer the question.', job: 'Runs two different searches, by meaning and by keyword, and keeps 30 candidates from each.',
+  see: 'Use the two switches to run either search alone and compare what comes back.', code: 'retrieval.py · Retriever.search()'};
+const openInfo = new Set(JSON.parse(localStorage.getItem('aa.info') || '[]'));
+function aboutHTML(id){
+  const a = INFO[id]; if (!a) return '';
+  const sws = (SW_OF[id] || []).map(k => `<div class="swrow">${swBtn(k)}<div><b>${SWITCHES[k].label}</b> · ${sw[k] ? 'on' : 'off'}<br><span class="muted">${sw[k] ? 'Off: ' : 'Now: '}${SWITCHES[k].off}</span></div></div>`).join('');
+  return `<div class="about">
+    <div><h5>Definition</h5><p>${a.def}</p></div>
+    <div><h5>Its job here</h5><p>${a.job}</p></div>
+    <div><h5>What you can observe</h5><p>${a.see}</p></div>
+    <p class="code">${a.code} ${locChip(id)}</p>${sws}</div>`;
+}
+const swBtn = k => `<button type="button" class="sw" role="switch" aria-checked="${sw[k]}" data-sw="${k}" title="${SWITCHES[k].label}: ${sw[k] ? 'on' : 'off'}"></button>`;
+
 const saved = JSON.parse(localStorage.getItem('aa.expanded') || 'null');
-const expanded = Object.assign({indexing: false, interface: false, retrieval: true, generation: false}, saved || {});
-const LAYERS = ['indexing', 'interface', 'retrieval', 'generation'];
+const expanded = Object.assign({infra: true, indexing: false, interface: false, retrieval: true, generation: false}, saved || {});
+const LAYERS = ['infra', 'indexing', 'interface', 'retrieval', 'generation'];
 
 // Which box shows a step: expanded retrieval folds vector + keyword into one "Retrieve" stage.
 const boxOf = n => {
@@ -413,17 +541,35 @@ const chevron = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6
 
 function nodeHTML(id, i, extraCls = '', title, sub, body = ''){
   const n = NODES[id] || {};
-  return `<div class="node ${n.cls || extraCls} ${extraCls}" data-box="${id}" style="--i:${i}">
-    <div class="t"><span>${esc(title || n.title)}</span><span class="ms mono"></span></div>
-    <div class="s">${esc(sub || n.sub)}</div>${body}</div>`;
+  const own = (SW_OF[id] || []).length === 1 ? swBtn(SW_OF[id][0]) : '';
+  const info = INFO[id] ? `<button type="button" class="ibtn" data-info="${id}" aria-expanded="${openInfo.has(id)}" title="What is this?">i</button>` : '';
+  const cls = [n.cls || '', extraCls, isOff(id) ? 'off' : '', openInfo.has(id) ? 'withinfo' : ''].join(' ');
+  return `<div class="node ${cls}" data-box="${id}" style="--i:${i}">
+    <div class="t"><span>${esc(title || n.title)}</span><span class="acts"><span class="ms mono"></span>${own}${info}</span></div>
+    <div class="s">${esc(sub || n.sub)}</div>${extraCls.includes('stage') ? '' : `<div class="locrow">${locChip(id)}</div>`}
+    ${openInfo.has(id) ? aboutHTML(id) : ''}${body}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-info]');
+  if (b){ const id = b.dataset.info; openInfo.has(id) ? openInfo.delete(id) : openInfo.add(id);
+    localStorage.setItem('aa.info', JSON.stringify([...openInfo])); renderAll(); return; }
+  const s2 = e.target.closest?.('[data-sw]');
+  if (s2){ const k = s2.dataset.sw; sw[k] = !sw[k]; localStorage.setItem('aa.switches', JSON.stringify(sw)); renderAll(); swSummary(); }
+});
+function swSummary(){
+  const off = Object.keys(SWITCHES).filter(k => !sw[k]);
+  $('swsum').innerHTML = off.length ? `Switched off: ${off.map(k => SWITCHES[k].label).join(', ')} · <button type="button" id="swreset">turn all back on</button>` : '';
+  $('swreset')?.addEventListener('click', () => { Object.keys(sw).forEach(k => sw[k] = true); localStorage.setItem('aa.switches', JSON.stringify(sw)); renderAll(); swSummary(); });
 }
 
 function renderLayer(layer){
   const sec = document.querySelector(`[data-layer="${layer}"]`);
   const open = expanded[layer];
-  const label = {indexing: 'Indexing', interface: 'Interface', retrieval: 'Retrieval', generation: 'Generation'}[layer];
+  const label = {infra: 'Infrastructure: where each part runs', indexing: 'Indexing', interface: 'Interface', retrieval: 'Retrieval', generation: 'Generation'}[layer];
   let body;
-  if (layer === 'indexing'){
+  if (layer === 'infra'){
+    body = open ? infraHTML() : `<div class="infra-sum">${['browser','api','ollama','volume','docs'].map(k => `<span class="loc l-${k}">${LOC[k]}</span>`).join('<span>·</span>')}</div>`;
+  } else if (layer === 'indexing'){
     body = (open
       ? `<div class="stages">${stage('files', 0)}${stage('chunk', 1)}${stage('vecstore', 2)}</div>`
       : `<div class="rows"><div class="row tight">${['source','extract','chunk','embed_docs','store'].map((n, i) => nodeHTML(n, i, 'sm')).join('')}</div></div>`)
@@ -470,7 +616,73 @@ const STAGES = {
 };
 function stage(id, i){
   const s = STAGES[id];
-  return nodeHTML(id, i, 'stage ' + s.cls, s.title, s.sub, `<div class="detail" data-detail="${id}">${detail(id)}</div>`);
+  const sws = (SW_OF[id] || []).length > 1 ? `<div class="swrow" style="display:flex;gap:14px;flex-wrap:wrap">${SW_OF[id].map(k => `<label style="display:flex;gap:6px;align-items:center;font-size:12px">${swBtn(k)}${SWITCHES[k].label}</label>`).join('')}</div>` : '';
+  return nodeHTML(id, i, 'stage ' + s.cls, s.title, s.sub, `<div class="locrow">${locChip(id)}</div>${sws}<div class="detail" data-detail="${id}">${detail(id)}</div>`);
+}
+
+let topo = null;
+function infraHTML(){
+  const t = topo || {api: {}, ollama: {}, store: {}, docs: {}};
+  const box = (id, loc, title, lines, cls = '') => `<div class="ibox ${cls} ${loc ? 'l-' + loc : ''}" id="inf-${id}" data-loc="${loc || ''}"><b>${title}</b>${lines.map(l => `<small>${l}</small>`).join('')}<span class="cnt" id="cnt-${id}"></span></div>`;
+  return `<div class="infra">
+    ${box('browser', 'browser', 'Your browser', ['your laptop, on the tailnet', 'http://ninnovate-runner:8000'])}
+    <div class="ibox host" id="inf-runner"><b>ninnovate-runner</b><small>macOS · Apple M1 · 16 GB · the server</small>
+      <div class="irow">
+        ${box('ts', '', 'tailscale serve', ['tailnet :8000 → 127.0.0.1:8000', 'encrypted WireGuard tunnel'])}
+        ${box('oll', 'ollama', 'Ollama', ['native macOS app · Metal GPU', `:${t.ollama.port || 11434} · ${esc((t.ollama.chat_model || 'qwen3').replace(/-q\d.*$/, ''))}`, esc((t.ollama.embedder || 'nomic-embed-text').replace(/^ollama:/, ''))])}
+      </div>
+      <div class="ibox vm" id="inf-vm"><b>Colima VM</b><small>a Linux virtual machine running Docker (no GPU access)</small>
+        <div class="irow">
+          ${box('api', 'api', 'api container', [`host ${esc(t.api.host || '…')}`, `FastAPI · Python ${esc(t.api.python || '3.12')}`, 'port 8000 published on 127.0.0.1'])}
+          ${box('vol', 'volume', 'index volume', [esc(t.store.path || '/index/pocketrag.db'), `${t.store.chunks ?? '…'} chunks · SQLite`])}
+          ${box('docs', 'docs', 'docs folder', [esc(t.docs.path || '/docs') + ' · read-only', 'bind-mounted from the runner'])}
+        </div></div></div></div>`;
+}
+const HOP_DEF = {
+  'br-ts':  ['browser', 'ts', 'HTTP over Tailscale'],
+  'ts-api': ['ts', 'api', 'Docker port forward'],
+  'api-oll': ['api', 'oll', 'HTTP to host.docker.internal:11434'],
+  'api-vol': ['api', 'vol', 'SQLite file reads/writes'],
+  'docs-api': ['docs', 'api', 'file reads'],
+};
+const hopCount = {}, hopOn = new Map();
+function drawInfra(){
+  const g = $('infra'); if (!g) return; g.innerHTML = '';
+  if (!expanded.infra) return;
+  for (const [id, [a, b, label]] of Object.entries(HOP_DEF)){
+    const A = $('inf-' + a), B = $('inf-' + b); if (!A || !B) continue;
+    const ra = rectOf(A), rb = rectOf(B);
+    const ca = [ra.x + ra.w / 2, ra.y + ra.h / 2], cb = [rb.x + rb.w / 2, rb.y + rb.h / 2];
+    let x1, y1, x2, y2;
+    if (Math.abs(ca[0] - cb[0]) > Math.abs(ca[1] - cb[1]) * 1.2){ // side by side
+      const r = cb[0] > ca[0]; x1 = r ? ra.x + ra.w : ra.x; x2 = r ? rb.x : rb.x + rb.w; y1 = ca[1]; y2 = cb[1];
+    } else { const d = cb[1] > ca[1]; x1 = ca[0]; x2 = cb[0]; y1 = d ? ra.y + ra.h : ra.y; y2 = d ? rb.y : rb.y + rb.h; }
+    const horiz = Math.abs(x2 - x1) > Math.abs(y2 - y1), m = horiz ? (x1 + x2) / 2 : (y1 + y2) / 2;
+    const d = horiz ? `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}` : `M${x1},${y1} C${x1},${m} ${x2},${m} ${x2},${y2}`;
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'hop' + (hopOn.get(id) ? ' on' : '')); p.id = 'hop-' + id; g.appendChild(p);
+    const t = document.createElementNS(NS, 'text'); t.setAttribute('class', 'hoplbl');
+    t.setAttribute('x', (x1 + x2) / 2 + (horiz ? 0 : 6)); t.setAttribute('y', (y1 + y2) / 2 + (horiz ? -6 : 3));
+    t.setAttribute('text-anchor', horiz ? 'middle' : 'start');
+    t.textContent = label + (hopCount[id] ? ` · ${hopCount[id]}×` : ''); g.appendChild(t);
+  }
+}
+function lightInfra(ev){
+  const loc = WHERE[ev.node], hops = HOPS_OF[ev.node] || [];
+  if (ev.state === 'start'){
+    if (loc) document.querySelector(`.ibox[data-loc="${loc}"]`)?.classList.add('on');
+    hops.forEach(h => { hopOn.set(h, (hopOn.get(h) || 0) + 1); hopCount[h] = (hopCount[h] || 0) + 1; });
+    if (hops.length) drawInfra();
+  } else if (ev.state === 'end' || ev.state === 'error'){
+    hops.forEach(h => hopOn.set(h, Math.max(0, (hopOn.get(h) || 1) - 1)));
+    if (hops.length) setTimeout(drawInfra, 260);
+    if (loc) setTimeout(() => {
+      const busy = [...requests.values()].some(r => [...r.active].some(n => WHERE[n] === loc));
+      if (!busy) document.querySelector(`.ibox[data-loc="${loc}"]`)?.classList.remove('on');
+    }, 260);
+  }
+}
+async function loadTopology(){
+  try { topo = await fetch('/topology').then(r => r.json()); if (expanded.infra){ renderLayer('infra'); requestAnimationFrame(layoutWires); } } catch {}
 }
 
 function renderAll(){
@@ -500,8 +712,11 @@ function hitsList(top, cls){
       <span class="bar"><i style="width:${Math.max(4, Math.abs(h.score) / max * 100)}%;animation-delay:${i * 24}ms"></i></span></li>`).join('') + `</ol>`;
 }
 
+const skipNote = r => `<p class="skipnote">Switched off for this question: ${esc(r)}.</p>`;
 function detail(id){
   const d = data;
+  const own = {embed: 'embed', fusion: 'fusion', prompt: 'prompt', generate: 'generate', answer: 'answer'}[id];
+  if (own && d[own]?.skipped) return skipNote(d[own].skipped);
   switch (id){
   case 'files': {
     if (!idx.folder) return wait('Press Index changes to watch the documents folder being read.');
@@ -554,11 +769,12 @@ function detail(id){
   case 'retrieve': {
     const v = d.vector, k = d.keyword;
     if (!v && !k) return wait('Searches run once the question is embedded.');
+    if (v?.skipped && k?.skipped) return skipNote(v.skipped);
     const terms = (k?.query || '').match(/"([^"]+)"/g)?.map(t => t.slice(1, -1)) || [];
     return `<div><h4>Vector search · cosine</h4>
-        ${v ? `<p class="muted">Compared with all ${v.scanned} passages; kept the ${v.candidates} closest.</p>${hitsList(v.top)}` : wait('Searching…')}</div>
+        ${v?.skipped ? skipNote(v.skipped) : v ? `<p class="muted">Compared with all ${v.scanned} passages; kept the ${v.candidates} closest.</p>${hitsList(v.top)}` : wait('Searching…')}</div>
       <div><h4>Keyword search · BM25</h4>
-        ${k ? `<div class="terms">${terms.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+        ${k?.skipped ? skipNote(k.skipped) : k ? `<div class="terms">${terms.map(t => `<span>${esc(t)}</span>`).join('')}</div>
           <p class="muted">Ranked passages by how often and how rarely these words appear; kept ${k.candidates}.</p>${hitsList(k.top)}` : wait('Searching…')}</div>`;
   }
   case 'fusion': {
@@ -611,6 +827,7 @@ function heat(x, max){
 function idxLine(){
   if (idx.running) return `Indexing ${idx.files.size ? idx.files.size + ' files so far' : ''}…`;
   if (idx.error) return 'Indexing failed: ' + idx.error;
+  if (idx.summary && !idx.summary.added && !idx.summary.removed) return `Nothing changed: all ${idx.summary.unchanged} files are already indexed (${idx.summary.total} chunks). Press Rebuild all to watch every step.`;
   if (idx.summary) return `Last run: ${idx.summary.added} files re-indexed, ${idx.summary.unchanged} unchanged · ${idx.summary.total} chunks`;
   return 'Not run from this page yet';
 }
@@ -780,7 +997,9 @@ function layoutWires(){
     edgeEls[id] = {glow: gl, group: g, d};
   };
   for (const [a, b, cls] of edgeList()){
-    const A = boxEl(a), B = boxEl(b); if (A && B) add(a + '>' + b, edgePath(A, B), '', cls);
+    const A = boxEl(a), B = boxEl(b);
+    const cross = WHERE[a] && WHERE[b] && WHERE[a] !== WHERE[b] ? 'cross' : '';
+    if (A && B) add(a + '>' + b, edgePath(A, B), cross, cls);
   }
   const ans = boxEl('answer'), cli = boxEl('client');
   if (ans && cli){
@@ -788,7 +1007,7 @@ function layoutWires(){
     const xa = A.x + A.w/2, ya = A.y + A.h, yd = ya + 18, yc = C.y + C.h/2;
     add('answer>client', `M${xa},${ya} V${yd - r} Q${xa},${yd} ${xa - r},${yd} H${L + r} Q${L},${yd} ${L},${yd - r} V${yc + r} Q${L},${yc} ${L + r},${yc} H${C.x}`, 'ret', 'app');
   }
-  paint(); drawCtx();
+  paint(); drawCtx(); drawInfra();
 }
 new ResizeObserver(() => layoutWires()).observe(dia);
 
@@ -834,6 +1053,7 @@ function onEvent(ev){
     if (ev.node === 'ingest'){ if (ev.state !== 'start') setTimeout(() => { requests.delete(ev.rid); paint(); }, 1600); return; }
     if (ev.state === 'skip') return;
   }
+  lightInfra(ev);
   let r = requests.get(ev.rid);
   if (!r){ r = {seen: new Set(), active: new Set(), lit: new Set(), path: ev.path}; requests.set(ev.rid, r); }
   if (ev.node === 'client' && ev.state === 'start'){ // a new request becomes the one the expanded views follow
@@ -844,6 +1064,11 @@ function onEvent(ev){
     dia.querySelectorAll('.ms').forEach(m => m.classList.remove('shown'));
   }
   const mine = ev.rid === currentRid;
+  if (ev.state === 'skip'){
+    if (mine){ data[ev.node] = {skipped: ev.reason}; (DETAIL_OF[ev.node] || []).forEach(refreshDetail); logEvent(ev); }
+    const el = boxEl(boxOf(ev.node)); const m = el?.querySelector('.ms'); if (m){ m.textContent = 'off'; m.classList.add('shown'); }
+    return;
+  }
 
   if (ev.state === 'link'){ if (mine) onLink(ev); return; }
   if (ev.state === 'token'){
@@ -890,7 +1115,7 @@ const queue = [];
 let timer = null, waiting = false;
 const recByRid = new Map();
 let lastRec = null, replays = 0;
-const isStep = ev => ev.state !== 'token' && ev.state !== 'link' && ev.state !== 'skip' && ev.node !== 'source' && ev.node !== 'api' && ev.node !== 'answer'
+const isStep = ev => ev.state !== 'token' && ev.state !== 'link' && !INDEX_NODES.has(ev.node) && ev.state !== 'skip' && ev.node !== 'source' && ev.node !== 'api' && ev.node !== 'answer'
   && (ev.state !== 'start' || ev.node === 'client' || ev.node === 'ingest');
 function dwell(ev){
   if (ev.state === 'token') return 35;
@@ -959,6 +1184,7 @@ $('replayBtn').addEventListener('click', () => {
 function describe(ev){
   const x = ev;
   if (ev.state === 'error') return [`<b>${esc(NODES[ev.node]?.title || ev.node)}</b> failed`, esc(ev.error || '')];
+  if (ev.state === 'skip') return [`<b>${esc(NODES[ev.node]?.title || ev.node)}</b> skipped`, esc(ev.reason || '')];
   switch (ev.node + ':' + ev.state){
   case 'client:start':      return ['<b>Question received</b>', esc(x.path || '')];
   case 'embed:end':         return [`<b>Embedded</b> the question into ${x.dims} numbers`, fmt(x.ms)];
@@ -1104,11 +1330,18 @@ async function ask(question){
   const st = {body, am, text: '', sources: [], citations: [], paced: pace !== 'live'};
   try {
     const res = await fetch('/ask', {method: 'POST', headers: {'content-type': 'application/json'},
-      body: JSON.stringify({question, stream: true})});
+      body: JSON.stringify({question, stream: sw.stream, switches: {vector: sw.vector, keyword: sw.keyword, context: sw.context, instructions: sw.instructions, generate: sw.generate}})});
     if (!res.ok) throw new Error(res.status === 422 ? 'That question could not be sent.' : 'Server error ' + res.status);
     st.rid = res.headers.get('x-request-id');
     if (st.rid){ am.dataset.rid = st.rid; chats.set(st.rid, st); }
     if (st.paced) body.innerHTML = '<span class="state">Following the request through the diagram…</span>';
+    if (!sw.stream){
+      if (!st.paced) body.innerHTML = '<span class="state">Streaming is off: waiting for the whole answer…</span>';
+      const j = await res.json();
+      st.text = j.answer || ''; st.sources = j.sources || []; st.citations = j.citations || [];
+      st.fetched = true; finishChat(st);
+      return;
+    }
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = '';
     for (;;){
@@ -1138,6 +1371,8 @@ async function ask(question){
 }
 
 renderAll();
+swSummary();
+loadTopology();
 setPace(pace);
 connect();
 setInterval(health, 30000);

@@ -17,6 +17,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import platform
+import socket
 import threading
 import time
 from collections.abc import Iterator
@@ -33,7 +36,7 @@ from .embeddings import build_embedder
 from .events import EventBus, InstrumentedRetriever, LLMProxy, current_rid, new_rid
 from .ingest import ingest as run_ingest
 from .llm import OllamaChat
-from .pipeline import RAG, ChatModel, cited_indices
+from .pipeline import ChatModel, build_messages, cited_indices
 from .retrieval import Mode, Retriever
 from .store import Hit, VectorStore
 from .trace import trace
@@ -43,11 +46,29 @@ STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("pocketrag")
 
 
+class Switches(BaseModel):
+    """Parts of the pipeline the lab can switch off, to see what each one contributes."""
+
+    vector: bool = Field(True, description="Vector (meaning) search")
+    keyword: bool = Field(True, description="Keyword (BM25) search")
+    context: bool = Field(True, description="Put the retrieved passages in the prompt")
+    instructions: bool = Field(True, description="The system prompt: answer only from passages, cite")
+    generate: bool = Field(True, description="Call the language model at all")
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     k: int = Field(5, ge=1, le=20)
     mode: Mode = Mode.hybrid
     stream: bool = False
+    switches: Switches = Field(default_factory=Switches)
+
+    def effective_mode(self) -> Mode | None:
+        """None means no retrieval at all."""
+        sw = self.switches
+        if sw.vector and sw.keyword:
+            return self.mode
+        return Mode.dense if sw.vector else Mode.keyword if sw.keyword else None
 
 
 class IngestRequest(BaseModel):
@@ -173,9 +194,27 @@ def create_app(
 
     @app.post("/ask")
     def ask(req: AskRequest):
-        hits = retrieve(req.question, req.k, req.mode)
-        rag = RAG(retriever, llm, req.k, req.mode)
+        sw, mode = req.switches, req.effective_mode()
+        for node, on in (("vector", sw.vector), ("keyword", sw.keyword)):
+            if not on:
+                bus.publish(node, "skip", reason="switched off")
+        if mode is None:
+            for node in ("embed", "fusion"):
+                bus.publish(node, "skip", reason="no search is switched on")
+        elif mode is Mode.keyword:
+            bus.publish("embed", "skip", reason="vector search is off, so the question isn't embedded")
+        hits = retrieve(req.question, req.k, mode) if mode else []
         sources = [_source(i, h) for i, h in enumerate(hits, 1)]
+        messages = build_messages(req.question, hits, sw.instructions, sw.context)
+
+        def generate() -> Iterator[str]:
+            if not sw.generate:
+                for node in ("prompt", "generate", "answer"):
+                    bus.publish(node, "skip", reason="generation is switched off")
+                yield ("Generation is switched off, so no answer was written. "
+                       "The passages retrieval found are listed under Sources.")
+                return
+            yield from llm.stream(messages)
 
         if req.stream:
 
@@ -183,7 +222,7 @@ def create_app(
                 yield f"event: sources\ndata: {json.dumps(sources)}\n\n"
                 text = ""
                 try:
-                    for piece in rag.stream(req.question, hits):
+                    for piece in generate():
                         text += piece
                         yield f"event: token\ndata: {json.dumps(piece)}\n\n"
                 except httpx.HTTPError as exc:
@@ -195,7 +234,7 @@ def create_app(
             return StreamingResponse(events(), media_type="text/event-stream")
 
         try:
-            text = "".join(rag.stream(req.question, hits))
+            text = "".join(generate())
         except httpx.HTTPError as exc:
             raise HTTPException(503, f"LLM backend unavailable: {exc}") from exc
         return {"answer": text, "citations": cited_indices(text, len(hits)), "sources": sources}
@@ -280,6 +319,19 @@ def create_app(
 
         headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
         return StreamingResponse(stream(), media_type="text/event-stream", headers=headers)
+
+    @app.get("/topology")
+    def topology() -> dict:
+        """Where each part really runs, so the diagram can show the machines and hops."""
+        url = httpx.URL(s.ollama_url)
+        return {
+            "api": {"host": socket.gethostname(), "in_container": Path("/.dockerenv").exists(),
+                    "python": platform.python_version(), "pid": os.getpid()},
+            "ollama": {"url": s.ollama_url, "host": url.host, "port": url.port,
+                       "chat_model": s.chat_model, "embedder": retriever.embedder.name},
+            "store": {"path": str(s.db_path), "chunks": retriever.store.count()},
+            "docs": {"path": str(s.docs_dir)},
+        }
 
     @app.get("/info")
     def info() -> dict:

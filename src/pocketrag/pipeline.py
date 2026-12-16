@@ -34,11 +34,16 @@ def format_context(hits: list[Hit]) -> str:
     return "\n\n".join(blocks)
 
 
-def build_messages(question: str, hits: list[Hit]) -> list[dict]:
-    return [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Context:\n\n{format_context(hits)}\n\nQuestion: {question}"},
-    ]
+def build_messages(
+    question: str, hits: list[Hit], instructions: bool = True, context: bool = True
+) -> list[dict]:
+    """The prompt. `instructions` and `context` exist so the lab can switch each part off."""
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] if instructions else []
+    if context:
+        user = f"Context:\n\n{format_context(hits)}\n\nQuestion: {question}"
+    else:
+        user = question
+    return [*messages, {"role": "user", "content": user}]
 
 
 def cited_indices(answer: str, n_hits: int) -> list[int]:

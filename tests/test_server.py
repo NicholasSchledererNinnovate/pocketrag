@@ -79,3 +79,29 @@ def test_ingest_endpoint_reports_each_step(retriever, docs):
 def test_request_id_header(retriever):
     r = client(retriever).get("/search", params={"q": "rocket"})
     assert len(r.headers["x-request-id"]) == 6
+
+
+def test_switches_change_the_pipeline(retriever):
+    c = client(retriever)
+    seen = []
+    c.app.state.bus.publish = lambda node, state, **data: seen.append((node, state))
+    off = {"vector": False, "keyword": False, "generate": False}
+    body = c.post("/ask", json={"question": "rocket", "switches": off}).json()
+    assert body["sources"] == [] and "switched off" in body["answer"]
+    assert ("vector", "skip") in seen and ("generate", "skip") in seen
+    assert ("embed", "start") not in seen
+    seen.clear()
+    kw = c.post("/ask", json={"question": "rocket", "switches": {"vector": False}}).json()
+    assert kw["sources"] and ("embed", "skip") in seen and ("keyword", "start") in seen
+
+
+def test_build_messages_switches():
+    from pocketrag.pipeline import build_messages
+
+    assert len(build_messages("q", [], instructions=False)) == 1
+    assert build_messages("q", [], context=False)[-1]["content"] == "q"
+
+
+def test_topology(retriever):
+    t = client(retriever).get("/topology").json()
+    assert {"api", "ollama", "store", "docs"} <= t.keys() and t["store"]["chunks"] > 0
