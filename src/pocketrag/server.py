@@ -266,8 +266,8 @@ def create_app(
         return body
 
     @app.get("/search")
-    def search(q: str, k: int = 5, mode: Mode = Mode.hybrid) -> dict:
-        hits = retrieve(q, k, mode)
+    def search(q: str, k: int = 5, mode: Mode = Mode.hybrid, collection: str = DEFAULT) -> dict:
+        hits = retrieve(q, k, mode, collection)
         return {
             "query": q,
             "mode": mode.value,
