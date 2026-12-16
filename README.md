@@ -5,52 +5,24 @@
 ![local](https://img.shields.io/badge/runs-100%25%20local-2e7d32)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
-**A fully local RAG system you can watch think.** Ask a question and see each step happen
-live: the search, the ranking, what fits in the context window, the tool calls, every
-generated token and the passage it came from. You can also see the model's real attention
+**A fully local RAG system you can watch think.** Ask a question and watch every step happen
+live: the two searches, the ranking, what fits in the context window, the tool calls, each
+generated token and the passage it came from. You can even see the model's real attention
 weights.
 
 It runs on a 16 GB laptop with no cloud APIs and no keys. [Ollama](https://ollama.com) serves
-the models and one SQLite file holds the index.
+the models, and one SQLite file holds the whole index.
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#what-you-can-do">What you can do</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#evaluation">Evaluation</a> ·
+  <a href="#learn-it-step-by-step">Learn it step by step</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
 ![The pipeline view: twelve stages from question to answer, lit up as a request moves through them, with the chat on the right](docs/images/pipeline.png)
-
-## What it does
-
-- **Hybrid search.** BM25 keyword search (SQLite FTS5) and embedding search run side by
-  side, and Reciprocal Rank Fusion merges their results. You can switch between keyword,
-  vector and hybrid and compare all three on the same question.
-- **Grounded, cited answers.** Each answer cites numbered passages. When the documents
-  don't cover the question, it says so instead of guessing.
-- **Live pipeline diagram.** Every request streams its progress over Server-Sent Events, so
-  the twelve stages light up as they run, with their real timings. Each stage opens to show
-  what it did and links to the function that does it.
-- **Token-level attribution.** Each generated token shows how sure the model was and which
-  passage it is citing, copying from, or closest to in meaning. Hovering a source lights up
-  the words that came from it.
-- **Real attention.** A small open model (Qwen3 0.6B) re-reads the same prompt and answer,
-  and forward hooks capture its attention. Hover any answer word to see which earlier words
-  it attended to, per layer.
-- **Tool use over MCP.** A real Model Context Protocol server provides a calculator, a clock,
-  reminders, a calendar and your own tools. The model decides when to call them, and the tools
-  stage shows each round. Ask "remind me to call Sam tomorrow at 9am" or "what's on this week?".
-- **A built-in guide.** The default knowledge base is pocketrag's own guide: what the project
-  is, how to use it, and a definition of every step in the pipeline. Each step has an "Ask the
-  guide about this step" button, so the lab explains itself through its own RAG.
-- **Many users, one model.** A first-come, first-served queue sits in front of the model.
-  Several people can chat at once, each with their own memory, and a load tester measures
-  throughput against latency.
-- **An evaluation harness.** It measures hit@k, recall@k, MRR and nDCG for retrieval. For
-  answers it measures abstention and citation rates, with an LLM judge grading faithfulness
-  and correctness.
-
-| Sources ranked by use, with the words each one supplied | Attention for one word of the answer |
-|---|---|
-| ![Context panel: passages ranked by how much the answer used them, with the answer text underlined where it copies a passage](docs/images/sources.png) | ![Attention panel: the word "origins" is selected and the prompt is shaded by how much attention each earlier word received](docs/images/attention.png) |
-
-| Keyword vs vector vs hybrid on one question | A tool round, step by step |
-|---|---|
-| ![Three result lists side by side for the same question](docs/images/search-compare.png) | ![The tools stage: the model asks for the calculator and the clock, the app runs them, and the answer uses the results](docs/images/tools.png) |
 
 ## Install
 
@@ -59,12 +31,9 @@ git clone https://github.com/NicholasSchledererNinnovate/pocketrag && cd pocketr
 ./install.sh
 ```
 
-The installer first checks the machine: memory, GPU (Apple Silicon or NVIDIA), free disk,
-Python, Docker and Ollama. From that it recommends how to run the app and which model fits,
-then shows the plan and its memory budget before it changes anything. You can install it
-on this computer, or on another one over SSH, such as a home server. Run
-`./install.sh --dry-run` to see the plan with no changes made. [INSTALL.md](INSTALL.md) has
-every option and explains what each step does.
+The installer starts by checking the machine: memory, GPU (Apple Silicon or NVIDIA), free
+disk, Python, Docker and Ollama. It then recommends how to run the app and which model fits.
+Before it changes anything, it shows you the plan and its memory budget:
 
 ```text
 The plan
@@ -76,12 +45,46 @@ The plan
   Memory       about 6.3 GB while answering, of 16 GB
 ```
 
-Then open http://127.0.0.1:8000/ and try a starter question such as *"Explain the fusion
-step"*. Switch the knowledge base to the bundled FastAPI docs to try *"My React app on
-localhost:3000 is blocked when it calls my API. How do I allow it?"*
+It can install on this computer, or on another one over SSH, such as a home server.
+`./install.sh --dry-run` prints the plan without changing anything. [INSTALL.md](INSTALL.md)
+lists every option and explains what each step does.
 
-If you don't have any models yet, `./lab demo` runs the web UI against a stand-in model
-server.
+Then open http://127.0.0.1:8000/. The default knowledge base is pocketrag's own guide, so the
+starter questions work straight away. Try *"Explain the fusion step"*. To see the bundled
+FastAPI docs, switch the knowledge base and ask *"My React app on localhost:3000 is blocked
+when it calls my API. How do I allow it?"*
+
+No models yet? `./lab demo` runs the whole web UI against a stand-in model server.
+
+## What you can do
+
+| | |
+|---|---|
+| **Follow one question** | The Pipeline view has twelve stages, and they light up with their real timings as a request streams through over Server-Sent Events. Each stage opens up to show what it did, explains itself, and links to the function that does the work. |
+| **Compare search types** | BM25 keyword search (SQLite FTS5) and embedding search run side by side, and Reciprocal Rank Fusion merges their results. You can see the words and stems sent to the keyword index, the query vector, and how each passage's final rank adds up from both lists. The Search types tab runs keyword, vector and hybrid on the same question. |
+| **Check every answer** | Answers cite numbered passages, and say so when the documents don't cover the question. Every generated token shows how sure the model was, and which passage it cites, copies from or is closest to in meaning. |
+| **See real attention** | A small open model (Qwen3 0.6B) re-reads the same prompt and answer, and forward hooks capture its attention. Hover any answer word to see which parts of the prompt it looked at, coloured by part, per layer. |
+| **Let the model use tools** | A real Model Context Protocol server provides a calculator, a clock, reminders, a calendar and your own tools. The model decides when to call them, and the Tools view shows every round. Ask *"remind me to call Sam tomorrow at 9am"*. |
+| **Bring your own documents** | Create a collection, then drop Markdown, text or PDF files on it. Indexing is incremental and content-hashed, so only changed files are re-embedded. |
+| **Share one model** | Several people can chat at once, each with their own memory, behind a first-come, first-served model queue. A load tester measures throughput against latency. |
+| **Measure quality** | An evaluation harness scores retrieval (hit@k, recall@k, MRR, nDCG) and answers (abstention, citations, an LLM judge for faithfulness). |
+
+| How hybrid ranks a passage: vector and keyword side by side, then the fused table | Attention for one answer word, coloured by prompt part |
+|---|---|
+| ![Row 5 open: the embedding grid, the keyword terms with their stems and the FTS5 query, and the hybrid table adding 1/(60+rank) from each list](docs/images/hybrid.png) | ![Attention panel: the word "origins" is selected and the prompt is tinted by how much attention each part received](docs/images/attention.png) |
+
+| Keyword vs vector vs hybrid on one question | A tool round, step by step |
+|---|---|
+| ![The Search types tab: three ranked lists for the same question](docs/images/search-compare.png) | ![The tools stage: the model asks for the calculator and the clock, the app runs them, and the answer uses the results](docs/images/tools.png) |
+
+<details>
+<summary>More screenshots: sources ranked by use, and the phone layout</summary>
+
+![Context panel: passages ranked by how much the answer used them, with lines to the words each one supplied](docs/images/sources.png)
+
+<img src="docs/images/phone.png" alt="The lab on a phone: the sidebar becomes a top bar and the pipeline shows one card per line" width="300">
+
+</details>
 
 ## Architecture
 
@@ -100,7 +103,7 @@ flowchart LR
       B --> R
       R --> W[Fit the context window]
       W --> T{Tools?}
-      T -- MCP --> X[calculator · clock · yours]
+      T -- MCP --> X[calculator · clock · planner · yours]
       X --> G
       T -- no --> G[Generate · qwen3 4B via Ollama]
       G --> A[Cited answer, streamed]
@@ -158,7 +161,7 @@ retrieval shows up in the pull request.
 ```bash
 ./lab setup            # venv + editable install + models
 ./lab up               # index the docs, start the API with live reload
-pytest -q              # 72 tests, no network or models needed
+pytest -q              # 74 tests, no network or models needed
 ruff check src tests && ruff format --check src tests
 ```
 
@@ -215,15 +218,25 @@ exercises:
 
 ## Roadmap
 
-- [x] Hybrid retrieval, citations, abstention, evaluation
-- [x] Streaming API, live pipeline diagram, token attribution
-- [x] Real attention weights
-- [x] MCP tools, multi-user chat, model queue
-- [x] Docker, CI, guided installer, remote install over SSH
-- [ ] Reranking stage and its measured lift
-- [ ] Agentic RAG compared against the fixed pipeline
-- [ ] Eval regression gate in CI
-- [ ] OpenTelemetry traces and Prometheus metrics
+**Done**
+
+- Hybrid retrieval with citations, abstention and an evaluation harness
+- Streaming API, the live pipeline diagram and token-level attribution
+- Real attention weights from a re-reading model
+- MCP tools (calculator, clock, reminders, calendar), multi-user chat and the model queue
+- A built-in guide collection that explains every stage through the app's own RAG
+- Docker, CI and the guided installer, including remote install over SSH
+- A layout that works from a phone to a wide screen
+
+**Next**
+
+- [ ] **Reranking.** Add a cross-encoder stage, and measure its nDCG lift against its latency.
+- [ ] **Agentic RAG.** Let the model decide when and what to search, and compare it with the
+  fixed pipeline on the same eval set.
+- [ ] **Eval regression gate.** CI already runs the offline eval; make it fail when retrieval
+  scores drop.
+- [ ] **Observability.** Add OpenTelemetry traces and Prometheus metrics alongside the
+  built-in trace.
 
 ## License
 
