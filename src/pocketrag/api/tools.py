@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from ..kb import DEFAULT
 from ..mcp_host import list_tools, run_agent
 from ..mcp_server import BUILTIN_NAMES
+from ..planner import Planner, path_beside, zone
 from .schemas import CustomTool, McpRun
 from .state import AppState
 
@@ -42,6 +43,12 @@ def router(st: AppState) -> APIRouter:
         custom = read_custom()
         names = {t["name"] for t in custom}
         return {"tools": [{**t, "custom": t["name"] in names} for t in found], "custom": custom}
+
+    @r.get("/planner")
+    def planner_items() -> dict:
+        """Reminders and calendar events the chat's planner tools have saved."""
+        data = Planner(path_beside(path)).all()
+        return {"tz": zone().key, "reminders": data["reminders"], "events": data["events"]}
 
     @r.put("/custom")
     def save_custom(tools: list[CustomTool]) -> dict:

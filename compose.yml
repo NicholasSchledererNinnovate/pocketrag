@@ -23,6 +23,7 @@ x-app: &app
     POCKETRAG_OLLAMA_URL: ${POCKETRAG_OLLAMA_URL:-http://host.docker.internal:11434}
     POCKETRAG_EMBEDDER: ${POCKETRAG_EMBEDDER:-ollama}
     POCKETRAG_ATTENTION: ${POCKETRAG_ATTENTION:-1}
+    POCKETRAG_TZ: ${POCKETRAG_TZ:-UTC}   # reminders and the calendar use this time zone
   extra_hosts:
     - "host.docker.internal:host-gateway"   # makes the name work on Linux too
   volumes:

@@ -1,6 +1,9 @@
+import os
 from pathlib import Path
 
 import pytest
+
+os.environ.setdefault("POCKETRAG_SEED_GUIDE", "0")  # tests index what they need themselves
 
 from pocketrag.embeddings import HashEmbedder
 from pocketrag.ingest import ingest

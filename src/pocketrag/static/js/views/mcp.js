@@ -6,8 +6,8 @@
   const KIND = {spawn: 'sys', exit: 'sys', rpc: 'rpc', result: 'rpc', notify: 'rpc', convert: 'sys', append: 'sys',
     template: 'model', 'model-request': 'model', 'model-response': 'model', answer: 'user', error: 'bad', ask: 'user'};
   let tools = [], custom = [], offered = new Set(JSON.parse(localStorage.getItem('aa.mcp.off') || '[]')), running = false, events = [], open = new Set();
-  const EXAMPLES = ['What is 37 × 91, and what is the weather in Sydney?', 'Search the docs: how do I read a cookie in FastAPI?',
-    'What time is it in Tokyo right now?', 'Tell me a fun fact about octopuses.'];
+  const EXAMPLES = ['What is 37 × 91, and what is the weather in Sydney?', 'Search the docs: what does the fusion step do?',
+    'Remind me to call Sam tomorrow at 9am', 'Book a demo with Alex on Friday at 2pm, then show my week'];
 
   root.innerHTML = `
     <h1>Tools (MCP)</h1>
@@ -28,6 +28,9 @@
             <button class="btn primary" type="submit">Save tool</button>
             <p class="note">The server reads custom tools on every request, so it appears immediately. The response is canned, which keeps the focus on the protocol.</p>
           </form></details>
+        <div class="card plan"><h2>Reminders and calendar</h2>
+          <p class="note">What the planner tools have saved. Ask the chat "remind me to…" or "book … on Friday at 2pm".</p>
+          <div id="mPlan"><p class="note">Loading…</p></div></div>
       </div>
       <div>
         <form class="row-f" id="mAsk"><input type="text" id="mQ" placeholder="Ask something a tool could help with" style="flex:1" maxlength="2000">
@@ -141,5 +144,19 @@
   root.addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b){ $('mQ').value = b.dataset.ex; run(b.dataset.ex); } });
 
   let loaded = false;
-  AA.on(ev => { if (ev.node === 'ui' && ev.state === 'view' && ev.view === 'mcp' && !loaded){ loaded = true; loadTools(); } });
+  AA.on(ev => {
+    if (ev.node === 'ui' && ev.state === 'view' && ev.view === 'mcp'){ loadPlan(); if (!loaded){ loaded = true; loadTools(); } }
+    if ((ev.node === 'tools' && ev.state === 'end') || (ev.node === 'mcp' && ev.state === 'end')) loadPlan();
+  });
+  const when = iso => new Date(iso).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+  async function loadPlan(){
+    let j; try { j = await fetch('/mcp/planner').then(r => r.json()); } catch { return; }
+    const now = new Date().toISOString();
+    const rs = j.reminders.filter(r => !r.done).sort((a, b) => a.at < b.at ? -1 : 1);
+    const es = j.events.filter(e => e.end >= now).sort((a, b) => a.start < b.start ? -1 : 1);
+    const row = (id, title, at, late) => `<li class="${late ? 'late' : ''}"><code>${esc(id)}</code><span>${esc(title)}</span><small>${esc(at)}</small></li>`;
+    $('mPlan').innerHTML = `<h3>Reminders</h3>${rs.length ? `<ul class="planlist">${rs.map(r => row(r.id, r.text, when(r.at), r.at < now)).join('')}</ul>` : '<p class="note">None yet.</p>'}
+      <h3>Coming up</h3>${es.length ? `<ul class="planlist">${es.map(e => row(e.id, e.title, when(e.start))).join('')}</ul>` : '<p class="note">Nothing in the calendar.</p>'}
+      <p class="note">Times are in ${esc(j.tz)} on the server, shown here in your browser's time.</p>`;
+  }
 })();

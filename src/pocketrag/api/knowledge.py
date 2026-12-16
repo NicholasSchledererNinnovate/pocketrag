@@ -5,7 +5,6 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
-from ..kb import DEFAULT
 from .schemas import CollectionCreate, IngestRequest
 from .state import AppState
 
@@ -45,7 +44,7 @@ def router(st: AppState) -> APIRouter:
     @r.get("/kb")
     def collections() -> dict:
         with st.lock:
-            return {"default": DEFAULT, "collections": [describe(c) for c in kb.all()]}
+            return {"default": kb.default(), "collections": [describe(c) for c in kb.all()]}
 
     @r.post("/kb", status_code=201)
     def create(req: CollectionCreate) -> dict:

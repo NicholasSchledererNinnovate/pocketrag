@@ -18,7 +18,7 @@ from ..attention import AttentionStore
 from ..config import Settings
 from ..events import EventBus, InstrumentedRetriever, LLMProxy, new_rid
 from ..ingest import ingest as run_ingest
-from ..kb import DEFAULT, KnowledgeBase
+from ..kb import DEFAULT, GUIDE, GUIDE_DIR, KnowledgeBase
 from ..modelqueue import ModelQueue
 from ..pipeline import ChatModel
 from ..retrieval import Mode, Retriever
@@ -72,6 +72,26 @@ class AppState:
                 return r.search(q, k=k, mode=mode)
         except httpx.HTTPError as exc:
             raise HTTPException(503, f"Embedding backend unavailable: {exc}") from exc
+
+    def seed_guide(self) -> None:
+        """Bring the starter guide collection up to date, then index it in the background.
+
+        Indexing needs the embedding model, which may still be starting: retry for a while.
+        """
+        changed = self.kb.seed(GUIDE, "pocketrag guide", GUIDE_DIR)
+        if not changed and self.kb.default() == GUIDE:
+            return
+
+        def index() -> None:
+            for wait in (0, 5, 15, 30, 60, 120):
+                time.sleep(wait)
+                try:
+                    self.index_collection(GUIDE)
+                    return
+                except HTTPException:
+                    continue
+
+        threading.Thread(target=index, daemon=True, name="seed-guide").start()
 
     def index_collection(self, slug: str, force: bool = False) -> dict:
         """Re-index one collection, reporting each file's steps on the event bus."""

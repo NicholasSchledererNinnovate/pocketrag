@@ -360,3 +360,12 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .ctxlist .m.attn{color:var(--mdl)}
 .ctxlist .bar.attn i{background:var(--mdl);filter:saturate(1.4)}
 @media (max-width:1300px){.attngrid{grid-template-columns:1fr}}
+.about .askstep{justify-self:start;margin-top:4px;border:1px solid var(--hair);color:var(--ink)}
+.about .askstep:hover{border-color:var(--ink)}
+.card.plan{margin-top:14px}
+.card.plan h3{font-size:12px;font-weight:500;color:var(--muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.planlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.planlist li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;font-size:13px}
+.planlist li code{grid-row:span 2;font-size:11px;color:var(--muted);align-self:start;padding-top:2px}
+.planlist li small{color:var(--muted);font-size:11.5px}
+.planlist li.late small{color:var(--bad,#b3412f)}

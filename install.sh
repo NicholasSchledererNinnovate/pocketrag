@@ -256,6 +256,9 @@ if [ -z "$ATTENTION" ]; then
 fi
 
 DOCS="${DOCS:-./data/fastapi-docs}"
+# The reminder and calendar tools read times in this machine's time zone.
+TZ_NAME=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*zoneinfo/||p')
+TZ_NAME="${TZ_NAME:-UTC}"
 PORT="${PORT:-8000}"
 
 # ---- 4. the plan ----------------------------------------------------------------------------
@@ -310,6 +313,7 @@ POCKETRAG_CHAT_MODEL=$CHAT
 POCKETRAG_EMBED_MODEL=$EMBED_MODEL
 POCKETRAG_EMBEDDER=ollama
 POCKETRAG_ATTENTION=$ATTENTION
+POCKETRAG_TZ=$TZ_NAME
 WITH_ATTENTION=$ATTENTION
 DOCS_DIR=$DOCS
 API_PORT=$PORT

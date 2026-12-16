@@ -34,6 +34,8 @@ class Settings:
     chunk_overlap: int = field(default_factory=lambda: int(_env("CHUNK_OVERLAP", "40")))
     # Context window to request from Ollama; its default is small on many versions.
     num_ctx: int = field(default_factory=lambda: int(_env("NUM_CTX", "8192")))
+    # Create (or update) and index the starter guide collection when the server starts.
+    seed_guide: bool = field(default_factory=lambda: _env("SEED_GUIDE", "1") == "1")
 
     @property
     def kb_dir(self) -> Path:

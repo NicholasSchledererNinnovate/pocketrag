@@ -25,6 +25,8 @@ from .loaders import TEXT_SUFFIXES
 from .store import VectorStore
 
 DEFAULT = "fastapi-docs"
+GUIDE = "pocketrag-guide"  # the starter collection: how pocketrag works and how to use it
+GUIDE_DIR = Path(__file__).parent / "guide"
 UPLOAD_SUFFIXES = TEXT_SUFFIXES | {".pdf"}
 MAX_UPLOAD = 10 * 1024 * 1024
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
@@ -94,6 +96,29 @@ class KnowledgeBase:
         (d / "files").mkdir(parents=True)
         (d / "meta.json").write_text(json.dumps({"name": name, "created": time.time()}))
         return self.get(slug)
+
+    def seed(self, slug: str, name: str, source: Path) -> bool:
+        """Create a collection from bundled files, or bring its copies of them up to date.
+
+        Files a user added to the collection are left alone. True when anything changed.
+        """
+        d = self.root / slug
+        if not (d / "meta.json").is_file():
+            (d / "files").mkdir(parents=True, exist_ok=True)
+            meta = {"name": name, "created": time.time(), "starter": True}
+            (d / "meta.json").write_text(json.dumps(meta))
+        changed = False
+        for src in sorted(Path(source).glob("*.md")):
+            dst = d / "files" / src.name
+            if not dst.is_file() or dst.read_bytes() != src.read_bytes():
+                shutil.copyfile(src, dst)
+                changed = True
+        return changed
+
+    def default(self) -> str:
+        """The collection a new visitor starts on: the guide once it has been indexed."""
+        guide = self.root / GUIDE / "index.db"
+        return GUIDE if guide.is_file() and guide.stat().st_size > 0 else DEFAULT
 
     def delete(self, slug: str) -> None:
         c = self.get(slug)

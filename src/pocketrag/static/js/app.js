@@ -6,7 +6,7 @@ window.AA = {
   emit(ev){ for (const f of this.subs){ try { f(ev); } catch (e){ console.error(e); } } },
   ctx: Object.assign({memory: true, budget: 8192, reserve: 512, strategy: 'oldest'}, JSON.parse(localStorage.getItem('aa.ctx') || '{}')),
   saveCtx(){ localStorage.setItem('aa.ctx', JSON.stringify(this.ctx)); this.emit({node: 'ui', state: 'ctx'}); },
-  collection: localStorage.getItem('aa.collection') || 'fastapi-docs',
+  collection: localStorage.getItem('aa.kb') || null, // null: the server's default (the guide)
   collections: [],
   history: [],
 };
@@ -76,21 +76,22 @@ const RAG = {
     good: 'Exact names: function and parameter names, error messages, IDs.',
     misses: 'Other wording for the same idea: "blocked by the browser" never matches "CORS".',
     cost: 'No model call. A lookup in the index, about a millisecond.',
-    tryq: 'What does response_model_exclude_unset do?'},
+    tryq: 'What does response_model_exclude_unset do?', guideq: 'What does cancel_event do?'},
   dense: {short: 'Vector search', name: 'Vector search', tag: 'dense · embeddings',
     stores: 'One list of 768 numbers per passage, made by an embedding model (nomic-embed-text).',
     finds: 'Passages whose meaning is closest to the question\'s, by cosine similarity, whatever words they use.',
     good: 'Questions in plain language, and paraphrases.',
     misses: 'Exact rare names can blur into similar-looking ones.',
     cost: 'The question must be embedded first: one call to Ollama.',
-    tryq: 'My React app on localhost:3000 gets blocked by the browser when it calls my API. How do I allow it?'},
+    tryq: 'My React app on localhost:3000 gets blocked by the browser when it calls my API. How do I allow it?',
+    guideq: 'How does it decide which search results to trust when the two searches disagree?'},
   hybrid: {short: 'Hybrid search', name: 'Hybrid', tag: 'both · fused by rank',
     stores: 'Both indexes, built from the same chunks.',
     finds: 'Runs both searches (30 candidates each) and merges the lists with reciprocal rank fusion.',
     good: 'Both kinds of question. The usual default for RAG.',
     misses: 'A passage only one search finds can be pushed down by passages both find.',
     cost: 'An embedding call plus both searches.',
-    tryq: 'How do I read a cookie in FastAPI?'},
+    tryq: 'How do I read a cookie in FastAPI?', guideq: 'Explain the fusion step'},
 };
 const ragMode = () => sw.vector && sw.keyword ? 'hybrid' : sw.vector ? 'dense' : sw.keyword ? 'keyword' : 'none';
 const UNUSED = id => (['embed_docs', 'store'].includes(id) && !sw.vector) || (['tokens', 'fts'].includes(id) && !sw.keyword);
@@ -114,7 +115,8 @@ function renderRag(){
       <span class="note">Same question, three searches, top 5 each. Hover a passage to find it in the other lists.</span></div>
       <form class="cmpform" id="cmpForm"><input id="cmpQ" placeholder="Type a question" value="${esc(cmp?.query || '')}">
         <button type="submit" class="pbtn go" ${cmpBusy ? 'disabled' : ''}>${cmpBusy ? 'Searching…' : 'Compare'}</button></form>
-      <div class="cmptry">${['keyword', 'dense'].map(x => `<button type="button" class="pbtn" data-cmpq="${esc(RAG[x].tryq)}">Try: ${esc(RAG[x].tryq.length > 48 ? RAG[x].tryq.slice(0, 46) + '…' : RAG[x].tryq)}</button>`).join('')}</div>
+      <div class="cmptry">${['keyword', 'dense'].map(x => { const q = AA.collection === 'pocketrag-guide' ? RAG[x].guideq : RAG[x].tryq;
+        return `<button type="button" class="pbtn" data-cmpq="${esc(q)}">Try: ${esc(q.length > 48 ? q.slice(0, 46) + '…' : q)}</button>`; }).join('')}</div>
       ${cmp?.keyword ? cmpHTML(cmp) : ''}
       <p class="note">Other kinds of RAG change what happens around this step, not the search itself: rewriting the question first (HyDE, multi-query), re-ranking with a second model, graph RAG over linked entities, or agentic RAG, where the model decides when to search (see Tools (MCP)).</p></div>`;
   sec.querySelector('#cmpForm').onsubmit = e => { e.preventDefault(); runCompare($('cmpQ').value.trim()); };
@@ -215,7 +217,8 @@ function aboutHTML(id){
     <div><h5>Definition</h5><p>${a.def}</p></div>
     <div><h5>Its job here</h5><p>${a.job}</p></div>
     <div><h5>What you can observe</h5><p>${a.see}</p></div>
-    <p class="code">${a.code} ${locChip(id)}</p>${sws}</div>`;
+    <p class="code">${a.code} ${locChip(id)}</p>${sws}
+    <button type="button" class="pbtn askstep" data-askstep="${esc(({files: 'Source', vecstore: 'Embed', retrieve: 'retrieval'})[id] || NODES[id]?.title || id)}">Ask the guide about this step</button></div>`;
 }
 const swBtn = k => `<button type="button" class="sw" role="switch" aria-checked="${sw[k]}" data-sw="${k}" title="${SWITCHES[k].label}: ${sw[k] ? 'on' : 'off'}"></button>`;
 
@@ -1383,7 +1386,25 @@ q.addEventListener('input', () => { grow(); syncSend(); });
 q.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('composer').requestSubmit(); }
 });
-document.querySelectorAll('.sug').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
+// "Ask the guide about this step": switch to the guide and ask the chat to explain the step.
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-askstep]'); if (!b) return;
+  if (AA.collections?.some(c => c.slug === 'pocketrag-guide') && AA.collection !== 'pocketrag-guide') AA.useCollection('pocketrag-guide');
+  ask(`Explain the ${b.dataset.askstep} step`);
+});
+// Starter questions that the chosen knowledge base can answer.
+const SUGS = {
+  'pocketrag-guide': ['Explain the fusion step', 'What does the Generate node do?', 'How do I add my own documents?',
+    'Remind me to review the README tomorrow at 9am'],
+  'fastapi-docs': ['How do I read a cookie in FastAPI?', 'My React app on localhost:3000 is blocked when it calls my API. How do I allow it?',
+    'How do I run a task after returning a response?'],
+};
+function renderSugs(){
+  const box = document.querySelector('#empty .sugs'); if (!box) return;
+  const qs = SUGS[AA.collection] || ['What are these documents about?', 'Summarise the main points', 'What is 37 × 91?'];
+  box.innerHTML = qs.map(q => `<button class="sug" type="button">${esc(q)}</button>`).join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('.sug'); if (b) ask(b.textContent); });
 $('composer').addEventListener('submit', e => { e.preventDefault(); if (q.value.trim()) ask(q.value.trim()); });
 
 // ---- the Tools tab's tools, offered to the chat model (search_docs is left out: retrieval already ran)
@@ -1503,12 +1524,14 @@ async function loadCollections(){
     if (!j.collections.some(c => c.slug === AA.collection)) AA.collection = j.default;
     $('corpus').innerHTML = j.collections.map(c => `<option value="${esc(c.slug)}">${esc(c.name)} · ${c.chunks} chunks</option>`).join('');
     $('corpus').value = AA.collection;
+    renderSugs();
     AA.emit({node: 'ui', state: 'collections'});
   } catch {}
 }
 AA.useCollection = slug => {
-  AA.collection = slug; localStorage.setItem('aa.collection', slug);
+  AA.collection = slug; localStorage.setItem('aa.kb', slug);
   if ($('corpus').value !== slug) $('corpus').value = slug;
+  renderSugs();
   AA.emit({node: 'ui', state: 'collection'});
 };
 AA.loadCollections = loadCollections;

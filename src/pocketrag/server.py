@@ -48,4 +48,6 @@ def create_app(
     middleware.install(app, st.bus)
     for area in (system, search, answers, knowledge, load, tools):
         app.include_router(area.router(st))
+    if s.seed_guide:
+        st.seed_guide()
     return app

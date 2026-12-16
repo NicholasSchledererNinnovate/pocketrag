@@ -8,8 +8,9 @@ JSON-RPC 2.0 on stdin and stdout. Methods: initialize, notifications/initialized
 tools/list and tools/call.
 
 Tools: search_docs (pocketrag's own hybrid retriever), calculator, get_time, get_weather
-(simulated), and any custom tools defined in the lab. Custom tools are read from the JSON file
-named by POCKETRAG_MCP_TOOLS on every call, so new ones appear without a restart.
+(simulated), reminders and a calendar (planner.py), and any custom tools defined in the lab.
+Custom tools are read from the JSON file named by POCKETRAG_MCP_TOOLS on every call, so new
+ones appear without a restart.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import __version__
+from . import __version__, planner
 
 PROTOCOL = "2025-06-18"
 
@@ -58,12 +59,11 @@ BUILTIN = [
     },
     {
         "name": "get_time",
-        "description": "The current date and time in a time zone, e.g. 'Australia/Sydney'.",
+        "description": "The current date and time in a time zone, e.g. 'Australia/Sydney'. "
+        "Without one, the user's own.",
         "inputSchema": {
             "type": "object",
-            "properties": {
-                "timezone": {"type": "string", "description": "IANA time zone", "default": "UTC"}
-            },
+            "properties": {"timezone": {"type": "string", "description": "IANA time zone"}},
         },
     },
     {
@@ -76,6 +76,7 @@ BUILTIN = [
         },
     },
 ]
+BUILTIN += planner.TOOLS
 BUILTIN_NAMES = {t["name"] for t in BUILTIN}
 
 
@@ -193,7 +194,7 @@ def call_tool(name: str, args: dict, custom_path: str | Path | None = None) -> s
     if name == "calculator":
         return str(calculate(str(args.get("expression", ""))))
     if name == "get_time":
-        tz = str(args.get("timezone") or "UTC")
+        tz = str(args.get("timezone") or planner.zone().key)
         try:
             now = datetime.now(ZoneInfo(tz))
         except (ZoneInfoNotFoundError, ValueError):
@@ -201,6 +202,8 @@ def call_tool(name: str, args: dict, custom_path: str | Path | None = None) -> s
         return now.strftime(f"%A %d %B %Y, %H:%M ({tz})")
     if name == "get_weather":
         return _weather(str(args.get("city", "")))
+    if name in planner.NAMES:
+        return planner.Planner(planner.path_beside(custom_path)).call(name, args)
     if name == "search_docs":
         return _search(str(args.get("query", "")), args.get("k", 3) or 3)
     for t in custom_tools(custom_path):
