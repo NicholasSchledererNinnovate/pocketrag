@@ -12,6 +12,8 @@
 # Works with macOS's bash 3.2 and with Linux.
 set -euo pipefail
 
+# Over a plain `ssh host cmd` the login PATH isn't loaded: add where Homebrew and friends live.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
@@ -98,7 +100,11 @@ done
 ask() {
   local q="$1" def="$2" ans
   shift 2
-  if [ "$YES" = 1 ] || [ ! -t 0 ]; then printf '%s' "$def"; return; fi
+  if [ "$YES" = 1 ] || [ ! -t 0 ]; then
+    printf '  %s %s→ %s%s\n' "$q" "$D" "$def" "$N" >&2
+    printf '%s' "$def"
+    return
+  fi
   while :; do
     if [ $# -gt 0 ]; then printf '  %s %s[%s]%s (%s) ' "$q" "$D" "$*" "$N" "$def" >/dev/tty
     else printf '  %s (%s) ' "$q" "$def" >/dev/tty; fi
@@ -124,7 +130,7 @@ fi
 if [ "$WHERE" = remote ]; then
   [ -n "$HOST" ] || HOST=$(ask "SSH address (user@host)" "")
   [ -n "$HOST" ] || die "--where remote needs --host user@host"
-  section "Copying pocketrag to $HOST:~/$REMOTE_DIR"
+  section "Installing on $HOST, in ~/$REMOTE_DIR"
   ssh -o BatchMode=yes -o ConnectTimeout=8 "$HOST" true 2>/dev/null \
     || die "Can't log in to $HOST without a password. Set up an SSH key first: ssh-copy-id $HOST"
   ok "SSH works"
@@ -142,13 +148,15 @@ if [ "$WHERE" = remote ]; then
     warn "--docs is a path on $HOST; copy your documents there first"
     fwd+=(--docs "$DOCS")
   fi
-  if [ "$DRY" = 0 ]; then
-    tar -czf - --exclude .git --exclude .venv --exclude '*.db' --exclude results \
-        --exclude __pycache__ --exclude .env . \
-      | ssh "$HOST" "mkdir -p ~/$REMOTE_DIR && tar -xzf - -C ~/$REMOTE_DIR"
-    ok "copied"
-  fi
   section "Running the installer on $HOST"
+  if [ "$DRY" = 1 ]; then  # nothing is copied: the installer itself is streamed over SSH
+    ssh "$HOST" "bash -s -- $(printf '%q ' "${fwd[@]}")" <"$0"
+    exit 0
+  fi
+  tar -czf - --exclude .git --exclude .venv --exclude '*.db' --exclude results \
+      --exclude __pycache__ --exclude .env . \
+    | ssh "$HOST" "mkdir -p ~/$REMOTE_DIR && tar -xzf - -C ~/$REMOTE_DIR"
+  ok "copied"
   ssh -t "$HOST" "cd ~/$REMOTE_DIR && ./install.sh $(printf '%q ' "${fwd[@]}")"
   port="${PORT:-8000}"
   section "Reaching it from this machine"
@@ -217,7 +225,7 @@ elif [ "$budget" -ge 12 ]; then REC_TIER=medium
 else REC_TIER=small; fi
 if [ "$MEM" -ge 16 ]; then REC_ATT=yes; else REC_ATT=no; fi
 
-section "A few choices ${D}(Enter takes the recommended one in brackets)${N}"
+section "A few choices ${D}(Enter accepts the suggestion in round brackets)${N}"
 if [ -z "$MODE" ]; then
   say "  native         Python and Ollama straight on this machine"
   say "  docker         the app in Docker, Ollama native${D} (best on a Mac: Docker can't use its GPU)${N}"
@@ -254,7 +262,7 @@ PORT="${PORT:-8000}"
 need=$(awk -v c="$CHAT_GB" -v e="$SIZE_EMBED" -v a="$SIZE_ATTENTION" -v x="$ATTENTION" \
   -v p="$SIZE_APP" 'BEGIN { printf "%.1f", c + e + p + (x == 1 ? a : 0) }')
 section "The plan"
-say "  Runs on      this machine ($OS, ${MEM} GB)"
+say "  Runs on      this machine ($([ "$OS" = Darwin ] && echo macOS || echo "$OS"), ${MEM} GB)"
 say "  Mode         $MODE"
 say "  Chat model   $CHAT"
 say "  Embeddings   $EMBED_MODEL"
@@ -267,19 +275,26 @@ if gt "$need" "$(awk -v m="$MEM" 'BEGIN { print m * 0.75 }')"; then
 fi
 if [ "$DISK" -lt 10 ]; then warn "Under 10 GB of free disk: models and images may not fit."; fi
 
-# The checks each mode needs, before anything changes.
+# The checks each mode needs, before anything changes. A dry run reports them all.
+missing=0
+need() { if [ "$1" = 1 ]; then return; fi; missing=1; if [ "$DRY" = 1 ]; then warn "$2"; else die "$2"; fi; }
 case "$MODE" in
   native)
-    [ -n "$PY" ] || die "The native mode needs Python 3.11+ (https://www.python.org/downloads/)"
-    [ "$OLLAMA" = 1 ] || die "The native mode needs Ollama: https://ollama.com/download" ;;
+    need "$([ -n "$PY" ] && echo 1)" "The native mode needs Python 3.11+ (https://www.python.org/downloads/)"
+    need "$OLLAMA" "The native mode needs Ollama: https://ollama.com/download" ;;
   docker)
-    [ "$DOCKER" = 1 ] || die "The docker mode needs Docker running (Docker Desktop, OrbStack or Colima)"
-    [ "$OLLAMA" = 1 ] || die "The docker mode runs Ollama natively: https://ollama.com/download" ;;
+    need "$DOCKER" "The docker mode needs Docker running (Docker Desktop, OrbStack or Colima)"
+    need "$OLLAMA" "The docker mode runs Ollama natively: https://ollama.com/download" ;;
   docker-ollama)
-    [ "$DOCKER" = 1 ] || die "The docker-ollama mode needs Docker running" ;;
+    need "$DOCKER" "The docker-ollama mode needs Docker running" ;;
 esac
 
-if [ "$DRY" = 1 ]; then say ""; ok "Dry run: nothing was changed."; exit 0; fi
+if [ "$DRY" = 1 ]; then
+  say ""
+  [ "$missing" = 1 ] && warn "Install what's missing above first." || ok "Everything it needs is here."
+  ok "Dry run: nothing was changed."
+  exit 0
+fi
 yesno "Go ahead?" yes || { say "  Nothing was changed."; exit 0; }
 
 # ---- 5. do it ----------------------------------------------------------------------------
