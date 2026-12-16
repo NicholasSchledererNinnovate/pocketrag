@@ -269,7 +269,7 @@ function rowOpenHTML(r){
     if (k === 'rag') return '<div class="rowwide ragsec" id="ragtype"></div>';
     if (k === 'gen') return `<div class="rowwide genview"><div class="node stage app ctxpanel"><div class="t"><span>Context the model can draw on</span></div>
          <div class="s">live: which passage each part of the answer uses</div><div class="detail" data-detail="ctx">${detail('ctx')}</div></div>${stage('generate', 0)}</div>`;
-    if (k === 'attn') return `<div class="rowwide node stage mdl attnpanel" id="attnBox">${attnHTML()}</div>`;
+    if (k === 'attn') return `<div class="rowwide node stage mdl attnpanel" id="attnBox"></div>`;
     if (k === 'ftsinfo') return card('idx', '3b · Keyword index', 'words → passages · SQLite FTS5',
       `<p>Built from the same chunks in the same pass. FTS5 lower-cases each passage, splits it into words and trims their endings (Porter stemming), then records which passages contain each word and how often.</p><p class="muted">Keyword search reads it with BM25: more of the question's words, and rarer words, score higher. No model is involved.</p>`);
     if (k === 'budget') return card('app', 'Window budget', 'what fits in the context window, and what was cut', `<div id="ctxMini"><p class="muted">Ask a question to see how much of the window it filled.</p></div><p><a href="#/context">Open Context window</a> to change the window size and what gets cut.</p>`);
@@ -303,7 +303,7 @@ function renderGrid(){
   if (showLoc) ip.innerHTML = `<div class="lhead"><span class="ltitle">Infrastructure: where each part runs</span></div>${infraHTML()}`;
   if ($('ragtype')) renderRag();
   window.ctxRenderMini?.();
-  attnPaint();
+  attnMount();
   drawVector();
 }
 document.addEventListener('click', e => {
@@ -779,82 +779,129 @@ document.addEventListener('mouseout', e => {
   if (li && !li.contains(e.relatedTarget)) lightSource(null);
 });
 // ---- real attention, read from a small open model after the answer is written ----------
+// The panel stays in a loading state until every layer is computed on the server and the
+// averaged view is in the browser. From then on hovering is local: no request per word.
 const attnByRid = new Map();
-let attnLayer = null, attnTimer = null, attnWant = null;
+let attnLayer = null; // null = all layers averaged
 const attnCur = () => attnByRid.get(currentRid);
 const tokPos = i => gen.toks.slice(0, i).reduce((n, t) => n + t.text.length, 0);
+const ATTN_HEAT = Array.from({length: 256}, (_, i) => i < 5 ? '' : heat(i / 255, 1));
+const ATTN_STEPS = [['loading model', 'Load the attention model', 'the first time downloads about 1.2 GB'],
+  ['reading', 'Re-read the prompt and the answer', 'one pass of Qwen3 0.6B on the CPU, a few seconds'],
+  ['packing', 'Work out every layer', 'what each answer word looked at, per layer'],
+  ['fetching', 'Bring it to this page', 'one download, then hovering needs no more']];
+const attnJSON = async url => { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+const attnViewKey = () => attnLayer ?? 'avg';
 async function attnWatch(rid){
-  const a = {state: 'waiting', cache: new Map()}; attnByRid.set(rid, a);
-  for (let tries = 0; tries < 200; tries++){
-    await new Promise(r => setTimeout(r, tries ? 1500 : 400));
-    let st; try { st = await fetch('/attention/' + rid).then(r => r.json()); } catch { continue; }
-    Object.assign(a, st);
-    if (rid === currentRid) attnRender();
-    if (['ready', 'error', 'unavailable'].includes(st.state)) return;
-    if (st.state === 'missing' && tries > 3){ // the server forgot it: restarted, or too many answers since
-      a.state = 'error'; a.error = 'the server no longer has this answer; ask again';
-      if (rid === currentRid) attnRender();
-      return;
+  const a = {state: 'queued', views: new Map(), row: null, el: null}; attnByRid.set(rid, a);
+  const set = patch => { Object.assign(a, patch); a.el = null; if (rid === currentRid) attnMount(); };
+  for (let tries = 0; tries < 300; tries++){
+    await new Promise(r => setTimeout(r, tries ? 800 : 300));
+    let st; try { st = await attnJSON('/attention/' + rid); } catch { continue; }
+    if (st.state === 'missing'){
+      if (tries > 3) return set({state: 'error', error: 'the server no longer has this answer; ask again'});
+      continue;
     }
+    if (st.state !== 'ready'){
+      if (st.state !== a.state) set(st);
+      if (st.state === 'error' || st.state === 'unavailable') return;
+      continue;
+    }
+    set({...st, state: 'fetching'});
+    try { a.views.set('avg', await attnJSON(`/attention/${rid}/view`)); }
+    catch { return set({state: 'error', error: 'the weights could not be downloaded'}); }
+    set({state: 'ready'});
+    for (let l = 0; l < st.layers; l++){ // the rest in the background, so switching layers is instant
+      if (a.views.has(l)) continue;
+      try { a.views.set(l, await attnJSON(`/attention/${rid}/view?layer=${l}`)); } catch { break; }
+      if (attnLayer === l && rid === currentRid) attnPaint();
+    }
+    return;
   }
-}
-function attnAsk(pos){
-  const a = attnCur(); if (!a || a.state !== 'ready') return;
-  attnWant = pos; clearTimeout(attnTimer);
-  attnTimer = setTimeout(async () => {
-    const key = pos + ':' + attnLayer, rid = currentRid;
-    let res = a.cache.get(key);
-    if (!res){
-      try { res = await fetch(`/attention/${rid}/at?pos=${pos}${attnLayer == null ? '' : '&layer=' + attnLayer}`).then(r => r.json()); } catch { return; }
-      a.cache.set(key, res);
-    }
-    if (rid !== currentRid || attnWant !== pos) return;
-    a.res = res; a.pos = pos; attnPaint();
-  }, 60);
 }
 const SEG_LABEL = k => k.startsWith('passage:') ? '[' + k.slice(8) + ']' : ({system: 'Instructions', question: 'Question', answer: 'Answer so far',
   history: 'Earlier turns', tool: 'Tool results', glue: 'Labels and markup'})[k] || k;
-function attnHTML(){
+const ATTN_HEAD = a => `<div class="t"><span>Attention · where each word looked</span></div>
+  <div class="s">real attention weights from ${esc(a?.model || 'Qwen/Qwen3-0.6B')}, a smaller model that re-reads the same prompt and this answer</div>`;
+function attnWaitHTML(a){
+  if (!a) return ATTN_HEAD(a) + '<p class="muted">Ask a question. Once the answer is written, a small model re-reads it and records its attention.</p>';
+  if (a.state === 'unavailable' || a.state === 'error') return ATTN_HEAD(a) + `<p class="muted">Not available: ${esc(a.error || a.state)}</p>`;
+  const at = Math.max(0, ATTN_STEPS.findIndex(([s]) => s === a.state));
+  const steps = ATTN_STEPS.map(([, name, sub], i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><b>${name}</b><small>${sub}</small></li>`).join('');
+  return ATTN_HEAD(a) + `<ol class="attnsteps">${steps}</ol>
+    <div class="attnskel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>`;
+}
+// The ready panel is built once per answer and kept: the grid can re-render around it
+// without losing its scroll position or what is lit.
+function attnMount(){
+  const box = $('attnBox'); if (!box) return;
   const a = attnCur();
-  const head = `<div class="t"><span>Attention · where each word looked</span></div>
-    <div class="s">real attention weights from ${esc(a?.model || 'Qwen3 0.6B')}, a smaller model that re-reads the same prompt and this answer</div>`;
-  if (!a) return head + '<p class="muted">Ask a question. Once the answer is written, a small model re-reads it and records its attention.</p>';
-  if (a.state === 'unavailable' || a.state === 'error') return head + `<p class="muted">Not available: ${esc(a.error || a.state)}</p>`;
-  if (a.state !== 'ready') return head + `<p class="muted">${a.state === 'loading model' ? 'Loading the attention model (the first time downloads about 1.5 GB)…' : 'Reading the answer’s attention…'}</p>`;
+  if (a?.state !== 'ready'){ box.innerHTML = attnWaitHTML(a); return; }
+  if (!a.el) a.el = attnBuild(a);
+  if (box.firstElementChild !== a.el){ box.replaceChildren(a.el); a.text.scrollTop = a.scroll || 0; }
+  attnPaint();
+}
+function attnBuild(a){
+  const el = document.createElement('div');
   const opts = ['<option value="">All layers (average)</option>', ...Array.from({length: a.layers}, (_, i) => `<option value="${i}"${attnLayer === i ? ' selected' : ''}>Layer ${i + 1} of ${a.layers}</option>`)].join('');
-  return head + `<div class="attnbar"><select id="attnLayer" aria-label="Layer">${opts}</select>
-      <span class="muted" id="attnWho">Hover a word of the answer.</span><span class="muted">read in ${fmt(a.ms)}</span></div>
-    <div class="attngrid"><div class="attnshare" id="attnShare"></div>
-      <div class="attntext" id="attnText">${a.tokens.map((t, i) => `<span class="at k-${t.k}" data-ti="${i}"${t.a != null ? ` data-apos="${t.a}"` : ''}>${esc(t.t)}</span>`).join('')}</div></div>
+  el.innerHTML = ATTN_HEAD(a) + `<div class="attnbar"><select aria-label="Layer">${opts}</select>
+      <span class="muted attnwho">Hover a word of the answer.</span><span class="muted">read in ${fmt(a.ms)}</span></div>
+    <div class="attngrid"><div class="attnshare"></div>
+      <div class="attntext">${a.tokens.map((t, i) => `<span class="at k-${t.k}" data-ti="${i}">${esc(t.t)}</span>`).join('')}</div></div>
     <p class="muted">Each answer word is written by looking back at every earlier word; the colour shows how much this word looked at each one. The very first token always soaks up a large share (an “attention sink”), so it is left out and the rest add up to 100%.</p>`;
+  a.text = el.querySelector('.attntext'); a.who = el.querySelector('.attnwho'); a.shareEl = el.querySelector('.attnshare');
+  a.spans = a.text.children; a.painted = new Int16Array(a.spans.length).fill(-1); a.qEl = null;
+  a.text.addEventListener('scroll', () => { a.scroll = a.text.scrollTop; }, {passive: true});
+  a.text.addEventListener('mouseover', e => {
+    const ti = +e.target.closest?.('.at')?.dataset.ti;
+    if (ti >= a.first) attnShow(ti - a.first, false);
+  });
+  el.querySelector('select').addEventListener('change', e => {
+    attnLayer = e.target.value === '' ? null : +e.target.value;
+    attnPaint();
+  });
+  return el;
 }
-function attnRender(){ const b = $('attnBox'); if (b){ b.innerHTML = attnHTML(); attnPaint(); } }
+let attnFrame = 0;
+function attnShow(row, fromAnswer){ // batched to one paint per frame, however fast the pointer moves
+  const a = attnCur(); if (a?.state !== 'ready' || row == null || row === a.row) return;
+  a.row = row; a.follow = fromAnswer;
+  cancelAnimationFrame(attnFrame); attnFrame = requestAnimationFrame(attnPaint);
+}
+function attnAtPos(pos){ // character `pos` of the streamed answer → the attention row covering it
+  const a = attnCur(); if (a?.state !== 'ready') return;
+  let row = a.tokens.length - 1 - a.first;
+  for (let i = a.first; i < a.tokens.length; i++){ const t = a.tokens[i]; if (t.a != null && t.a + t.t.length > pos){ row = i - a.first; break; } }
+  attnShow(row, true);
+}
 function attnPaint(){
-  const a = attnCur(), box = $('attnText'); if (!a?.res || !box) return;
-  // A word always looks hard at itself; colour the others on their own scale.
-  const w = a.res.weights, max = Math.max(...w.filter((_, i) => i !== a.res.query)) || 1, spans = box.children;
-  for (let i = 0; i < spans.length; i++){
-    const x = i < w.length && i !== a.res.query ? Math.min(1, w[i] / max) : 0;
-    spans[i].style.background = x > 0.02 ? heat(x, 1) : '';
-    spans[i].classList.toggle('q', i === a.res.query);
-    spans[i].classList.toggle('after', i > a.res.query);
+  const a = attnCur(); if (a?.state !== 'ready' || !a.el || a.row == null) return;
+  const v = a.views.get(attnViewKey());
+  if (!v){ a.who.textContent = 'Fetching this layer…'; return; }
+  const q = a.first + a.row, h = v.heat[a.row], sp = a.spans;
+  for (let i = 0; i < sp.length; i++){ // only the spans whose colour changes are touched
+    const lvl = i < h.length ? h[i] : -2;
+    if (a.painted[i] === lvl) continue;
+    if (a.painted[i] === -2 || lvl === -2) sp[i].classList.toggle('after', lvl === -2);
+    a.painted[i] = lvl;
+    sp[i].style.background = lvl >= 0 ? ATTN_HEAT[lvl] : '';
   }
-  $('attnWho').innerHTML = `<b>“${esc(a.res.token.trim() || a.res.token)}”</b> · sink ${pct(a.res.sink)}`;
-  const top = Object.entries(a.res.share).slice(0, 9), hi = top[0]?.[1] || 1;
-  $('attnShare').innerHTML = top.map(([k, v]) => `<div class="ash"><span>${esc(SEG_LABEL(k))}</span><i style="transform:scaleX(${v / hi})"></i><b>${pct(v)}</b></div>`).join('');
-  const q = box.querySelector('.at.q'); if (q && !box.matches(':hover')){
-    const best = [...spans].slice(0, a.res.query).reduce((m, sp, i) => w[i] > w[m] ? i : m, 0);
-    const el = spans[best]; if (el) box.scrollTop = el.offsetTop - box.offsetTop - box.clientHeight / 3;
+  a.qEl?.classList.remove('q'); a.qEl = sp[q]; a.qEl?.classList.add('q');
+  const tok = a.tokens[q].t;
+  a.who.innerHTML = `<b>“${esc(tok.trim() || tok)}”</b> · sink ${pct(v.sink[a.row])}`;
+  a.share = Object.fromEntries(v.parts.map((p, i) => [p, v.share[a.row][i]]));
+  const top = Object.entries(a.share).sort((x, y) => y[1] - x[1]).slice(0, 9), hi = top[0]?.[1] || 1;
+  a.shareEl.innerHTML = top.map(([k, val]) => `<div class="ash"><span>${esc(SEG_LABEL(k))}</span><i style="transform:scaleX(${val / hi})"></i><b>${pct(val)}</b></div>`).join('');
+  document.querySelectorAll('.ctxlist li[data-pn] .attnw').forEach(w => { w.innerHTML = attnShareOf(+w.closest('li').dataset.pn); });
+  if (a.follow){ // hovering the answer above: bring the word it looked at most into view
+    let best = 0; for (let i = 1; i < h.length; i++) if (h[i] > h[best]) best = i;
+    const el = sp[best], box = a.text;
+    if (el && (el.offsetTop < box.scrollTop || el.offsetTop > box.scrollTop + box.clientHeight - 24))
+      box.scrollTo({top: el.offsetTop - box.clientHeight / 3, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
-  const list = document.querySelector('.ctxlist'); if (list && !list.matches(':hover')) list.innerHTML = ctxListHTML();
 }
-document.addEventListener('change', e => {
-  if (e.target.id !== 'attnLayer') return;
-  attnLayer = e.target.value === '' ? null : +e.target.value;
-  const a = attnCur(); if (a?.pos != null) attnAsk(a.pos);
-});
 function attnShareOf(n){
-  const v = attnCur()?.res?.share?.['passage:' + n];
+  const v = attnCur()?.share?.['passage:' + n];
   return v == null ? '' : `<div class="m attn">attention ${pct(v)}</div><div class="bar attn"><i style="transform:scaleX(${Math.min(1, v * 2)})"></i></div>`;
 }
 function ctxItem(p, k = 0){
@@ -865,7 +912,7 @@ function ctxItem(p, k = 0){
   const used = useScore(p);
   return `<li class="${hot ? 'hot' : ''}${ctxOrder === 'use' && !used ? ' unused' : ''} pp${((p.n - 1) % 8) + 1}" data-pn="${p.n}"><div class="h"><i class="rk">${k + 1}</i><b>[${p.n}]</b><span title="${esc(p.section)}">${esc(p.section || p.source)}</span></div>
     <div class="m">${esc(p.source)}${p.cites ? ` · cited ${p.cites}×` : ''}${p.copied ? ` · ${p.copied} copied` : ''}${p.sim != null ? ` · ${p.sim.toFixed(2)}` : ''}</div>
-    <div class="bar"><i style="transform:scaleX(${w})"></i></div>${attnShareOf(p.n)}</li>`;
+    <div class="bar"><i style="transform:scaleX(${w})"></i></div><div class="attnw">${attnShareOf(p.n)}</div></li>`;
 }
 function tokCls(t){
   const c = t.p == null ? '' : t.p < 0.5 ? 'c1' : t.p < 0.9 ? 'c2' : '';
@@ -924,8 +971,7 @@ function selectTok(i, pin){
   drawCtx();
 }
 document.addEventListener('mouseover', e => {
-  const t = e.target.closest?.('.tk'); if (t){ selectTok(+t.dataset.i, false); if (!gen.pinned || gen.sel === +t.dataset.i) attnAsk(tokPos(+t.dataset.i)); }
-  const a = e.target.closest?.('.at[data-apos]'); if (a && !gen.pinned) attnAsk(+a.dataset.apos);
+  const t = e.target.closest?.('.tk'); if (t){ selectTok(+t.dataset.i, false); if (!gen.pinned || gen.sel === +t.dataset.i) attnAtPos(tokPos(+t.dataset.i)); }
 });
 document.addEventListener('click', e => { const t = e.target.closest?.('.tk'); if (t) selectTok(+t.dataset.i, true); });
 function drawCtx(){

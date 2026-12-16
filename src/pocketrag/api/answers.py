@@ -7,7 +7,7 @@ from collections.abc import Iterator
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from ..attention import MODEL as ATTENTION_MODEL
 from ..attention import available as attention_available
@@ -175,18 +175,18 @@ def router(st: AppState) -> APIRouter:
         out["model"] = ATTENTION_MODEL
         if item.get("state") == "ready":
             out["tokens"] = item["tokens"]
-            out["layers"] = int(item["attn"].shape[0])
+            out["layers"] = item["layers"]
         return out
 
-    @r.get("/attention/{rid}/at")
-    def attention_at(rid: str, pos: int = Query(0, ge=0), layer: int | None = None) -> dict:
-        """Where the answer token at character `pos` looked: one weight per earlier token."""
-        item = st.attention.get(rid)
-        if layer is not None and item and item.get("state") == "ready":
-            layer = max(0, min(layer, item["attn"].shape[0] - 1))
-        out = st.attention.weights(rid, pos, layer)
-        if out is None:
+    @r.get("/attention/{rid}/view")
+    def attention_view(rid: str, layer: int | None = Query(None, ge=0)) -> Response:
+        """Every answer token's attention in one layer (default: all averaged), gzipped.
+
+        Mostly zeros, so it compresses about tenfold; the browser unpacks it by itself.
+        """
+        body = st.attention.view(rid, layer)
+        if body is None:
             raise HTTPException(409, "attention for this answer isn't ready")
-        return out
+        return Response(body, media_type="application/json", headers={"Content-Encoding": "gzip"})
 
     return r
