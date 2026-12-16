@@ -317,3 +317,7 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .cell.stack .node.g{max-width:none;flex:none}
 .sdetail{position:relative;z-index:2}
 .sdetail .rowwide>.node{width:auto}
+/* the Write row gets the full width: the answer is the widest thing on the page */
+.sdetail[data-row-detail="11"]{padding-left:0}
+.sdetail .genview{grid-template-columns:minmax(220px,300px) minmax(0,1fr);column-gap:40px}
+.sdetail .genview>.node{width:auto;max-width:none;min-width:0}
