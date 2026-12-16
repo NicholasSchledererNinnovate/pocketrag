@@ -43,7 +43,9 @@ def ingest(
     store.check_embedder(embedder.name)
     report = IngestReport()
     seen: set[str] = set()
-    for source, text in iter_documents(root):
+    docs = list(iter_documents(root))
+    emit("ingest", "plan", files=len(docs))
+    for source, text in docs:
         seen.add(source)
         emit("source", "start", file=source)
         emit("source", "end", file=source, suffix=Path(source).suffix, chars=len(text))

@@ -831,7 +831,10 @@ function heat(x, max){
   return `rgb(${col.map((ch, j) => Math.round(paper[j] + (ch - paper[j]) * a))})`;
 }
 function idxLine(){
-  if (idx.running) return `Indexing ${idx.files.size ? idx.files.size + ' files so far' : ''}…`;
+  if (idx.running){
+    const done = [...idx.files.values()].filter(f => f.status === 'indexed' || f.status === 'unchanged').length;
+    return `Indexing ${done}${idx.total ? ' of ' + idx.total : ''} files${idx.cur ? ' · now ' + idx.cur : ''}…`;
+  }
   if (idx.error) return 'Indexing failed: ' + idx.error;
   if (idx.summary && !idx.summary.added && !idx.summary.removed) return `Nothing changed: all ${idx.summary.unchanged} files are already indexed (${idx.summary.total} chunks). Press Rebuild all to watch every step.`;
   if (idx.summary) return `Last run: ${idx.summary.added} files re-indexed, ${idx.summary.unchanged} unchanged · ${idx.summary.total} chunks`;
@@ -844,13 +847,32 @@ async function runIngest(force){
     if (!r.ok){ idx.error = r.status === 409 ? 'already running' : (await r.json().catch(() => ({}))).detail || 'error ' + r.status; idx.running = false; renderLayer('indexing'); }
   } catch { idx.error = 'server unreachable'; idx.running = false; renderLayer('indexing'); }
 }
+let idxTimer = null;
+function idxRefresh(){
+  if (idxTimer) return;
+  idxTimer = setTimeout(() => {
+    idxTimer = null;
+    ['files', 'chunk', 'vecstore'].forEach(id => { const el = document.querySelector(`[data-detail="${id}"]`); if (el){ el.innerHTML = detail(id); } });
+    const m = $('idxmsg'); if (m) m.textContent = idxLine();
+    requestAnimationFrame(layoutWires);
+  }, 250);
+}
+function idxSteady(on){ // the whole indexing pipeline glows while a run is in progress, instead of flashing per file
+  dia.querySelectorAll('[data-layer="indexing"] .node').forEach(n => n.classList.toggle('active', on));
+  ['docs', 'ollama', 'volume'].forEach(l => document.querySelector(`.ibox[data-loc="${l}"]`)?.classList.toggle('on', on));
+  for (const h of ['docs-api', 'api-oll', 'api-vol']) hopOn.set(h, on ? 1 : 0);
+  drawInfra();
+}
 function onIndexEvent(ev){
   const f = ev.file, file = f && (idx.files.get(f) || idx.files.set(f, {status: 'reading'}).get(f));
+  if (f) idx.cur = f;
   if (ev.node === 'ingest'){
+    if (ev.state === 'plan'){ idx.total = ev.files; idxRefresh(); return; }
     if (ev.state === 'start') idx = {files: new Map(), running: true, folder: ev.folder};
     else if (ev.state === 'end') Object.assign(idx, {running: false, summary: ev});
     else Object.assign(idx, {running: false, error: ev.error});
     renderLayer('indexing'); requestAnimationFrame(layoutWires);
+    idxSteady(idx.running);
     return;
   }
   if (ev.state === 'skip') file.status = 'unchanged';
@@ -860,8 +882,7 @@ function onIndexEvent(ev){
     if (ev.node === 'embed_docs'){ idx.embed = ev; file.status = 'storing'; }
     if (ev.node === 'store'){ idx.store = ev; file.status = 'indexed'; }
   }
-  ['files', 'chunk', 'vecstore'].forEach(refreshDetail);
-  const m = $('idxmsg'); if (m) m.textContent = idxLine();
+  idxRefresh();
 }
 
 function ctxItem(p){
@@ -1028,7 +1049,7 @@ function paint(){
   }
   dia.querySelectorAll('[data-box]').forEach(el => {
     const id = el.dataset.box;
-    el.classList.toggle('active', active.has(id));
+    el.classList.toggle('active', active.has(id) || (!!idx.running && INDEX_BOXES.has(id)));
     el.classList.toggle('visited', seen.has(id) && !active.has(id));
   });
   for (const [id, e] of Object.entries(edgeEls)) e.glow.classList.toggle('on', lit.has(id));
@@ -1052,12 +1073,14 @@ function setMs(node, ms, err){
 const DETAIL_OF = {client: ['client'], api: ['api'], embed: ['embed', 'client'], vector: ['retrieve'], keyword: ['retrieve'],
   fusion: ['fusion'], prompt: ['fusion', 'prompt'], generate: ['generate', 'prompt'], answer: ['answer', 'client']};
 
+const INDEX_BOXES = new Set(['source', 'extract', 'chunk', 'embed_docs', 'store', 'files', 'vecstore']);
 const INDEX_NODES = new Set(['ingest', 'source', 'extract', 'chunk', 'embed_docs', 'store']);
 function onEvent(ev){
   if (INDEX_NODES.has(ev.node)){
     onIndexEvent(ev);
     if (ev.node === 'ingest'){ if (ev.state !== 'start') setTimeout(() => { requests.delete(ev.rid); paint(); }, 1600); return; }
-    if (ev.state === 'skip') return;
+    if (ev.state === 'end' && ev.ms != null) setMs(ev.node, ev.ms);
+    return;
   }
   lightInfra(ev);
   let r = requests.get(ev.rid);
@@ -1137,6 +1160,8 @@ function enqueue(ev, record = true){
     rec.push(ev);
     if (ev.node === 'client' && ev.state !== 'start'){ lastRec = rec; $('replayBtn').disabled = false; }
   }
+  // Indexing is many small steps per file: it always plays live, or a rebuild would take minutes to replay.
+  if (INDEX_NODES.has(ev.node)){ onEvent(ev); return; }
   queue.push(ev); pump();
 }
 function pump(){
