@@ -791,6 +791,11 @@ async function attnWatch(rid){
     Object.assign(a, st);
     if (rid === currentRid) attnRender();
     if (['ready', 'error', 'unavailable'].includes(st.state)) return;
+    if (st.state === 'missing' && tries > 3){ // the server forgot it: restarted, or too many answers since
+      a.state = 'error'; a.error = 'the server no longer has this answer; ask again';
+      if (rid === currentRid) attnRender();
+      return;
+    }
   }
 }
 function attnAsk(pos){

@@ -108,7 +108,7 @@ class _Model:
                 torch.set_num_threads(max(1, os.cpu_count() or 1))
                 cls.tok = AutoTokenizer.from_pretrained(MODEL)
                 cls.lm = AutoModelForCausalLM.from_pretrained(
-                    MODEL, torch_dtype=torch.float32, attn_implementation="eager"
+                    MODEL, dtype=torch.float32, attn_implementation="eager"
                 ).eval()
             return cls.tok, cls.lm
 
@@ -170,7 +170,9 @@ class AttentionStore:
         hooks = [layer.self_attn.register_forward_hook(hook) for layer in lm.model.layers]
         try:
             with torch.no_grad():
-                lm(torch.tensor([ids]), output_attentions=True, use_cache=False)
+                # Not output_attentions=True: that would keep every layer's full attention
+                # (~4 GB for a long prompt). The hooks keep only the answer rows, per layer.
+                lm(torch.tensor([ids]), use_cache=False)
         finally:
             for h in hooks:
                 h.remove()
