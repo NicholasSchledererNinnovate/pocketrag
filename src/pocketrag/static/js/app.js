@@ -123,15 +123,17 @@ function renderRag(){
 }
 function cmpHTML(c){
   const how = {keyword: `<div class="how">question → words: ${c.terms.map(t => `<code>${esc(t)}</code>`).join(' ')}</div>`,
-    dense: `<div class="how">question → ${c.vector.dims} numbers: <code>[${c.vector.head.join(', ')}, …]</code></div>`,
+    dense: `<div class="how">question → ${c.vector.dims} numbers (${c.ms.embed} ms to embed, ${c.ms.dense} ms to search): <code>[${c.vector.head.slice(0, 4).join(', ')}, …]</code></div>`,
     hybrid: `<div class="how">both lists (${c.candidates} each), merged by 1 / (60 + rank)</div>`};
-  const ms = {keyword: `${c.ms.keyword} ms`, dense: `${c.ms.embed} ms to embed + ${c.ms.dense} ms`, hybrid: `${(c.ms.embed + c.ms.dense + c.ms.keyword).toFixed(1)} ms`};
+  const ms = {keyword: `${c.ms.keyword} ms`, dense: `${(c.ms.embed + c.ms.dense).toFixed(1)} ms`, hybrid: `${(c.ms.embed + c.ms.dense + c.ms.keyword).toFixed(1)} ms`};
   const other = (r, x) => x === 'keyword' ? (r.dense_rank ? `vector #${r.dense_rank}` : `not in vector top ${c.candidates}`)
     : x === 'dense' ? (r.keyword_rank ? `keyword #${r.keyword_rank}` : `not in keyword top ${c.candidates}`)
     : `keyword ${r.keyword_rank ? '#' + r.keyword_rank : '–'} · vector ${r.dense_rank ? '#' + r.dense_rank : '–'}`;
-  const col = x => `<div class="cmpcol ${x === ragMode() ? 'sel' : ''}"><h4>${RAG[x].name} <span class="mono">${ms[x]}</span></h4>${how[x]}
-    <ol>${c[x].map(r => `<li data-cid="${esc(r.id)}"><b>${esc(r.section)}</b><span class="mono">${esc(r.source)} · ${other(r, x)}</span>
-      ${r.matched.length ? `<span class="words">words in it: ${r.matched.map(t => `<code>${esc(t)}</code>`).join(' ')}</span>` : '<span class="words">none of the question\'s words</span>'}</li>`).join('') || '<li class="muted">Nothing found.</li>'}</ol></div>`;
+  const col = x => `<div class="cmpcol ${x === ragMode() ? 'sel' : ''}"><h4><span>${RAG[x].name}</span><span class="mono">${ms[x]}</span></h4>${how[x]}
+    <ol>${c[x].map(r => { const path = String(r.section || r.source).split(' > '), last = path.pop();
+      return `<li data-cid="${esc(r.id)}" title="${esc(r.section)}">${path.length ? `<span class="path">${esc(path.join(' › '))} ›</span>` : ''}<b>${esc(last)}</b>
+      <span class="mono">${esc(r.source)} · ${other(r, x)}</span>
+      ${r.matched.length ? `<span class="words">words in it: ${r.matched.map(t => `<code>${esc(t)}</code>`).join(' ')}</span>` : '<span class="words">none of the question\'s words</span>'}</li>`; }).join('') || '<li class="muted">Nothing found.</li>'}</ol></div>`;
   return `<div class="cmpgrid">${col('keyword')}${col('dense')}${col('hybrid')}</div>`;
 }
 async function runCompare(q){
@@ -1524,14 +1526,14 @@ async function loadCollections(){
     if (!j.collections.some(c => c.slug === AA.collection)) AA.collection = j.default;
     $('corpus').innerHTML = j.collections.map(c => `<option value="${esc(c.slug)}">${esc(c.name)} · ${c.chunks} chunks</option>`).join('');
     $('corpus').value = AA.collection;
-    renderSugs();
+    renderSugs(); renderRag();
     AA.emit({node: 'ui', state: 'collections'});
   } catch {}
 }
 AA.useCollection = slug => {
   AA.collection = slug; localStorage.setItem('aa.kb', slug);
   if ($('corpus').value !== slug) $('corpus').value = slug;
-  renderSugs();
+  renderSugs(); cmp = null; renderRag();
   AA.emit({node: 'ui', state: 'collection'});
 };
 AA.loadCollections = loadCollections;
