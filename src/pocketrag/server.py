@@ -307,7 +307,9 @@ def create_app(
                        "The passages retrieval found are listed under Sources.")
                 return
             with queue.slot(lambda st, **d: bus.publish("queue", st, rid=rid, **d)):
-                yield from llm.stream(messages)
+                # The answer may use the room reserved for it, no more: a small model at
+                # temperature 0 can otherwise repeat itself until the window is full.
+                yield from llm.stream(messages, max_tokens=req.reserve or None)
 
         if req.stream:
 

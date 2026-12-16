@@ -78,6 +78,32 @@
     return out;
   }
 
+  // the same picture, small, under Generation on the Pipeline tab
+  function renderMini(){
+    const el = document.getElementById('ctxMini'), t = turns[turns.length - 1];
+    if (!el || !t) return;
+    const p = t.plan, k = byKind(p), cut = p.parts.filter(x => x.dropped);
+    el.innerHTML = `<p class="note mono" style="margin:0 0 6px">${n(p.used)} of ${n(p.available)} usable tokens · window ${n(p.window)}, ${n(p.reserve)} kept for the answer${t.real ? ` · Ollama counted ${n(t.real)}` : ''}</p>
+      <div class="grid-tok mini" style="grid-template-columns:repeat(64,1fr)">${gridCells(p)}</div>
+      <ul class="klegend">${KINDS.map(([kk, l, c]) => kk === 'reserve' ? `<li><span class="kdot ${c} hatch"></span>${l} · ${n(p.reserve)}</li>` : k[kk] ? `<li><span class="kdot ${c}"></span>${l} · ${n(k[kk])}</li>` : '').join('')}</ul>
+      ${cut.length ? `<p class="note" style="margin:8px 0 0">Cut to fit: ${cut.map(x => esc(x.label)).join(' · ')}</p>` : p.over ? `<p class="err" style="margin:8px 0 0">${n(p.over)} tokens over the window, and nothing was cut.</p>` : ''}`;
+  }
+
+  function gridCells(p){
+    const cells = Math.ceil(p.window / CELL), kept = p.parts.filter(x => !x.dropped);
+    const seq = [];
+    for (const part of kept){ const c = Math.max(1, Math.round(part.tokens / CELL)); for (let i = 0; i < c; i++) seq.push({cls: K[part.kind].cls, title: `${part.label}: ${n(part.tokens)} tokens`}); }
+    const reserve = Math.round(p.reserve / CELL), total = Math.max(cells, seq.length + reserve), startRes = Math.max(seq.length, cells - reserve);
+    let html = '';
+    for (let i = 0; i < total; i++){
+      const over = i >= cells ? ' style="outline:1.5px solid #b0443c"' : '';
+      if (i < seq.length) html += `<i class="${seq[i].cls} f" data-tip="${esc(seq[i].title)}"${over}></i>`;
+      else if (i >= startRes && i < startRes + reserve) html += `<i class="k5 f hatch" data-tip="Kept free for the answer: ${n(p.reserve)} tokens"${over}></i>`;
+      else html += '<i data-tip="Free"></i>';
+    }
+    return html;
+  }
+
   function renderCurrent(){
     const t = turns[turns.length - 1];
     if (!t){ $('cGrid').innerHTML = ''; return; }
@@ -140,7 +166,7 @@
       : `<p class="note">${AA.ctx.memory ? 'Memory is on: each answer is sent back with the next question.' : 'Memory is off: every question starts fresh.'}</p>`;
     $('cConvo').scrollTop = 1e6;
   }
-  function renderAll(){ syncControls(); renderCurrent(); renderTurns(); renderChart(); renderConvo(); }
+  function renderAll(){ syncControls(); renderCurrent(); renderTurns(); renderChart(); renderConvo(); renderMini(); }
 
   root.addEventListener('mouseover', e => {
     const el = e.target.closest('[data-tip]');

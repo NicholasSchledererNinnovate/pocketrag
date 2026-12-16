@@ -414,6 +414,10 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
   <section class="layer" data-layer="retrieval"></section>
   <section class="layer" data-layer="assembly"></section>
   <section class="layer" data-layer="generation"></section>
+  <section class="layer ctxlayer" aria-label="Context window">
+    <div class="lhead"><span class="ltitle">Context window: what the model read</span><a class="ltog" href="#/context">Open the full view</a></div>
+    <div id="ctxMini"><p class="note">Ask a question to see how much of the model's window it filled, and what had to be cut.</p></div>
+  </section>
 </div>
 
 <aside class="chat" aria-label="Chat">
@@ -436,14 +440,17 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
     </div>
   </div>
   <div class="chatbar">
-    <label class="mem"><input type="checkbox" id="memory"> Remember the conversation</label>
+    <label class="mem" title="Send each user's earlier turns with their next question"><input type="checkbox" id="memory"> Memory</label>
     <span id="ctxmini" class="mono"></span>
+    <button type="button" id="allBtn" title="Send the question from every user at once, to load the queue">Send from everyone</button>
     <button type="button" id="newchat">New chat</button>
   </div>
+  <div class="users" id="users" role="radiogroup" aria-label="Who is asking"></div>
   <form class="composer" id="composer">
     <label for="q" class="sr">Question</label>
     <textarea id="q" rows="1" placeholder="Ask a question" maxlength="2000"></textarea>
     <button id="send" type="submit" disabled>Send</button>
+    <button id="stop" type="button" hidden>Stop</button>
   </form>
   </div>
   <div class="pane trace" id="pane-trace" role="tabpanel" aria-labelledby="tab-trace" hidden>
@@ -1473,7 +1480,7 @@ function finishChat(st){
   if (st.paced && pace !== 'live' && !st.pacedDone) return;
   st.done = true;
   if (st.question && st.text){
-    AA.history.push({role: 'user', content: st.question}, {role: 'assistant', content: st.text});
+    (st.user?.history || AA.history).push({role: 'user', content: st.question}, {role: 'assistant', content: st.text});
     AA.emit({node: 'ui', state: 'history'});
   }
   st.body.innerHTML = st.text ? withCites(st.text) : '<span class="state">No answer came back.</span>';
@@ -1493,28 +1500,48 @@ const div = (cls, html) => { const d = document.createElement('div'); d.classNam
 const toBottom = () => { thread.scrollTop = thread.scrollHeight; };
 
 function grow(){ q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 140) + 'px'; }
-q.addEventListener('input', () => { grow(); send.disabled = !q.value.trim() || busy; });
+q.addEventListener('input', () => { grow(); syncSend(); });
 q.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('composer').requestSubmit(); }
 });
 document.querySelectorAll('.sug').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
 $('composer').addEventListener('submit', e => { e.preventDefault(); if (q.value.trim()) ask(q.value.trim()); });
 
-let busy = false;
-async function ask(question){
-  if (busy) return;
-  busy = true; send.disabled = true;
+// ---- several people in one chat: each has their own memory, and they can ask at the same time
+const NAMES = ['You', 'Sam', 'Priya', 'Alex', 'Mo'];
+const chatUsers = [{n: 0, name: 'You', history: [], busy: false}];
+let cur = chatUsers[0];
+AA.history = cur.history;
+function renderUsers(){
+  $('users').innerHTML = chatUsers.map(u => `<button type="button" role="radio" aria-checked="${u === cur}" data-user="${u.n}" class="k${u.n + 1}">
+    <i class="kdot"></i>${esc(u.name)}${u.busy ? '<span class="typing" aria-label="waiting for an answer">…</span>' : ''}</button>`).join('') +
+    (chatUsers.length < NAMES.length ? '<button type="button" id="addUser" title="Add another person to the chat">+ person</button>' : '');
+  $('allBtn').hidden = chatUsers.length < 2;
+}
+function pickUser(u){ cur = u; AA.history = u.history; renderUsers(); syncSend(); AA.emit({node: 'ui', state: 'history'}); q.focus(); }
+$('users').addEventListener('click', e => {
+  if (e.target.closest('#addUser')){ const n = chatUsers.length; const u = {n, name: NAMES[n], history: [], busy: false}; chatUsers.push(u); pickUser(u); return; }
+  const b = e.target.closest('[data-user]'); if (b) pickUser(chatUsers[+b.dataset.user]);
+});
+function syncSend(){ send.disabled = !q.value.trim() || cur.busy; $('stop').hidden = !cur.busy; send.hidden = cur.busy; }
+$('stop').addEventListener('click', () => cur.ctl?.abort());
+$('allBtn').addEventListener('click', () => { const t = q.value.trim(); if (!t) { q.focus(); return; } chatUsers.forEach(u => ask(t, u)); });
+
+async function ask(question, user = cur){
+  if (user.busy) return;
+  user.busy = true; user.ctl = new AbortController(); renderUsers(); syncSend();
   $('empty')?.remove();
-  q.value = ''; grow();
-  const qm = div('msg q'); qm.textContent = question; thread.appendChild(qm);
-  const am = div('msg a'); const body = div('', '<span class="state">Searching the index…</span>'); am.appendChild(body);
+  if (user === cur){ q.value = ''; grow(); }
+  const qm = div('msg q k' + (user.n + 1)); qm.innerHTML = (chatUsers.length > 1 ? `<span class="who"><i class="kdot"></i>${esc(user.name)}</span>` : '') + esc(question); thread.appendChild(qm);
+  const am = div('msg a'); if (chatUsers.length > 1) am.appendChild(div('who k' + (user.n + 1), `<i class="kdot"></i>to ${esc(user.name)}`));
+  const body = div('', '<span class="state">Searching the index…</span>'); am.appendChild(body);
   thread.appendChild(am); toBottom();
 
-  const st = {body, am, text: '', sources: [], citations: [], paced: pace !== 'live'};
+  const st = {body, am, text: '', sources: [], citations: [], paced: pace !== 'live', user};
   try {
-    const res = await fetch('/ask', {method: 'POST', headers: {'content-type': 'application/json'},
+    const res = await fetch('/ask', {method: 'POST', headers: {'content-type': 'application/json'}, signal: user.ctl.signal,
       body: JSON.stringify({question, stream: sw.stream, switches: {vector: sw.vector, keyword: sw.keyword, context: sw.context, instructions: sw.instructions, generate: sw.generate},
-        collection: AA.collection, history: AA.ctx.memory ? AA.history : [], budget: AA.ctx.budget, reserve: AA.ctx.reserve, strategy: AA.ctx.strategy})});
+        collection: AA.collection, history: AA.ctx.memory ? user.history : [], budget: AA.ctx.budget, reserve: AA.ctx.reserve, strategy: AA.ctx.strategy})});
     if (!res.ok) throw new Error(res.status === 422 ? 'That question could not be sent.' : res.status === 429 ? 'The model queue is full (see Load and queue). Try again in a moment.' : res.status === 404 ? 'That knowledge base no longer exists.' : 'Server error ' + res.status);
     st.question = question;
     st.rid = res.headers.get('x-request-id');
@@ -1549,11 +1576,18 @@ async function ask(question){
     st.fetched = true; finishChat(st);
   } catch (err){
     st.done = true;
-    body.innerHTML = `<span class="err">${esc(err.message || 'Could not reach the server.')}</span>`;
+    if (err.name === 'AbortError'){ body.innerHTML = (st.text ? withCites(st.text) : '') + '<span class="state"> Stopped.</span>'; }
+    else body.innerHTML = `<span class="err">${esc(err.message || 'Could not reach the server.')}</span>`;
   } finally {
-    busy = false; send.disabled = !q.value.trim(); toBottom(); q.focus();
+    user.busy = false; user.ctl = null; renderUsers(); syncSend(); toBottom(); if (user === cur) q.focus();
   }
 }
+AA.on(ev => { // the answer hit its length limit: say so under that message
+  if (ev.node !== 'generate' || ev.state !== 'end' || ev.done_reason !== 'length') return;
+  const st = chats.get(ev.rid); if (!st) return;
+  const note = () => st.am.appendChild(div('state cap', `Stopped at the ${AA.ctx.reserve}-token answer limit (the room kept for the answer, set in Context window).`));
+  st.done ? note() : setTimeout(note, 400);
+});
 
 // ---- sidebar routing ----------------------------------------------------------
 const VIEWS = {pipeline: 'Pipeline', kb: 'Knowledge base', mcp: 'Tools (MCP)', context: 'Context window', load: 'Load and queue'};
@@ -1589,7 +1623,7 @@ $('corpus').addEventListener('change', e => AA.useCollection(e.target.value));
 $('memory').checked = AA.ctx.memory;
 $('memory').addEventListener('change', e => { AA.ctx.memory = e.target.checked; AA.saveCtx(); });
 AA.newChat = () => {
-  AA.history = [];
+  chatUsers.forEach(u => { u.history.length = 0; });
   thread.querySelectorAll('.msg').forEach(m => m.remove());
   AA.emit({node: 'ui', state: 'history'});
 };
@@ -1608,6 +1642,8 @@ renderAll();
 swSummary();
 route();
 loadCollections();
+renderUsers();
+syncSend();
 loadTopology();
 setPace(pace);
 connect();

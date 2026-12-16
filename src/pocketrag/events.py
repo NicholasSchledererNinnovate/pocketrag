@@ -147,7 +147,7 @@ class LLMProxy(_Proxy):
         super().__init__(inner, bus)
         self._embedder = embedder  # the plain embedder, so attribution doesn't fire embed events
 
-    def stream(self, messages: list[dict]) -> Iterator[str]:
+    def stream(self, messages: list[dict], max_tokens: int | None = None) -> Iterator[str]:
         bus = self._bus
         chars = sum(len(m.get("content", "")) for m in messages)
         bus.publish("prompt", "start")
@@ -164,7 +164,7 @@ class LLMProxy(_Proxy):
                               for p in passages])
         pieces, first, usage = 0, None, {}
         detailed = getattr(self._inner, "stream_detailed", None)
-        source = (detailed(messages) if detailed
+        source = (detailed(messages, max_tokens=max_tokens) if detailed
                   else ({"text": x} for x in self._inner.stream(messages)))
         try:
             for item in source:

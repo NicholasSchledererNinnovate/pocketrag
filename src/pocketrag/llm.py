@@ -107,7 +107,8 @@ def _usage(chunk: dict) -> dict:
             "answer_tokens": chunk.get("eval_count"),
             "load_ms": ms(chunk.get("load_duration")),
             "prompt_ms": ms(chunk.get("prompt_eval_duration")),
-            "eval_ms": ms(chunk.get("eval_duration"))}
+            "eval_ms": ms(chunk.get("eval_duration")),
+            "done_reason": chunk.get("done_reason")}
 
 
 def _prob(logprob: float | None) -> float | None:
