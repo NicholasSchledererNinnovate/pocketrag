@@ -740,8 +740,8 @@ function renderLayer(layer){
     body = (open
       ? `<div class="stages">${stage('files', 0)}${stage('chunk', 1)}${stage('vecstore', 2)}</div>`
       : `<div class="fork">${['source','extract','chunk'].map((n, i) => `<div class="trunk">${nodeHTML(n, i, 'sm')}</div>`).join('')}
-           <div class="lane dense"><span class="lanetag">dense · for vector search</span>${nodeHTML('embed_docs', 3, 'sm')}${nodeHTML('store', 4, 'sm')}</div>
-           <div class="lane sparse"><span class="lanetag">sparse · for keyword search</span>${nodeHTML('tokens', 3, 'sm')}${nodeHTML('fts', 4, 'sm')}</div></div>`)
+           <div class="lane ln-dense"><span class="lanetag">dense · for vector search</span>${nodeHTML('embed_docs', 3, 'sm')}${nodeHTML('store', 4, 'sm')}</div>
+           <div class="lane ln-sparse"><span class="lanetag">sparse · for keyword search</span>${nodeHTML('tokens', 3, 'sm')}${nodeHTML('fts', 4, 'sm')}</div></div>`)
       + `<div class="idxbar"><button type="button" class="pbtn go" data-ingest="0">Index changes</button>
          <button type="button" class="pbtn" data-ingest="1">Rebuild all</button><span class="msg" id="idxmsg">${idxLine()}</span></div>`;
   } else if (layer === 'interface'){

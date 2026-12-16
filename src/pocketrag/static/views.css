@@ -249,3 +249,5 @@ table.t tr[data-pick]:hover td{background:color-mix(in srgb,var(--app-tint) 50%,
 .fork{column-gap:16px}
 .fork .node.sm{width:150px}
 .fork .lane{gap:16px}
+.fork{max-width:100%}
+.view[data-view="pipeline"] .fork .node.sm{width:140px;padding-right:10px}
