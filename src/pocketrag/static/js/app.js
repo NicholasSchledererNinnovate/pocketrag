@@ -610,7 +610,7 @@ const termsHTML = (terms, stems = {}) => `<div class="terms">${terms.map(t => ST
 function detail(id){
   const d = data;
   const own = {embed: 'embed', fusion: 'fusion', prompt: 'prompt', generate: 'generate', answer: 'answer'}[id];
-  if (own && d[own]?.skipped) return skipNote(d[own].skipped);
+  if (own && d[own]?.skipped) return id === 'embed' && isOff('embed') ? '' : skipNote(d[own].skipped); // the panel already says it is off
   switch (id){
   case 'files': {
     if (!idx.folder) return wait('Press Index changes to watch the documents folder being read.');
@@ -662,7 +662,7 @@ function detail(id){
   }
   case 'terms': {
     const k = d.keyword;
-    if (k?.skipped) return skipNote(k.skipped);
+    if (k?.skipped) return isOff('terms') ? '' : skipNote(k.skipped);
     if (!k?.query && !k?.text) return wait('Ask a question to see it split into the words keyword search looks up.');
     const terms = queryTerms(k.query), stems = k.stems || {};
     const words = (k.text || '').toLowerCase().match(/[a-z0-9_]+/g) || [];
