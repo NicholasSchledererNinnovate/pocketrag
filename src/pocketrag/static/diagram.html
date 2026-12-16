@@ -406,19 +406,11 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
     <button type="button" class="pbtn" id="nextBtn" disabled>Next step →</button>
     <button type="button" class="pbtn" id="replayBtn" disabled>Replay last question</button>
     <span id="qcount" aria-live="polite"></span>
+    <label class="loctog" title="Tint each step by the machine or container it runs on"><input type="checkbox" id="locTog"> Show where it runs</label>
     <span class="swsum" id="swsum"></span>
   </div>
-  <section class="layer" data-layer="infra"></section>
-  <section class="layer ragsec" id="ragtype" aria-label="Which kind of search"></section>
-  <section class="layer" data-layer="indexing"></section>
-  <section class="layer" data-layer="interface"></section>
-  <section class="layer" data-layer="retrieval"></section>
-  <section class="layer" data-layer="assembly"></section>
-  <section class="layer" data-layer="generation"></section>
-  <section class="layer ctxlayer" aria-label="Context window">
-    <div class="lhead"><span class="ltitle">Context window: what the model read</span><a class="ltog" href="#/context">Open the full view</a></div>
-    <div id="ctxMini"><p class="note">Ask a question to see how much of the model's window it filled, and what had to be cut.</p></div>
-  </section>
+  <section class="layer" id="infraPanel" hidden aria-label="Where each part runs"></section>
+  <div class="sgrid" id="sgrid"></div>
 </div>
 
 <aside class="chat" aria-label="Chat">
@@ -500,7 +492,11 @@ const NODES = {
   store:      {layer: 'indexing', cls: 'idx', title: 'Vector table', sub: 'vectors · SQLite'},
   tokens:     {layer: 'indexing', cls: 'idx', title: 'Tokenise', sub: 'text → words'},
   fts:        {layer: 'indexing', cls: 'idx', title: 'Keyword index', sub: 'word → passages · FTS5'},
-  client:   {layer: 'interface',  cls: 'app', title: 'Client',         sub: 'browser · curl · agent'},
+  client:   {layer: 'interface',  cls: 'app', title: 'Chat',           sub: 'you, or another user'},
+  terms:    {layer: 'retrieval',  cls: 'idx', title: 'Pick the words', sub: 'keywords for BM25'},
+  memory:   {layer: 'assembly',   cls: 'app', title: 'Earlier turns',  sub: 'this user\'s memory'},
+  budget:   {layer: 'assembly',   cls: 'app', title: 'Window budget',  sub: 'what fits, what is cut'},
+  queue:    {layer: 'generation', cls: 'app', title: 'Queue',          sub: 'wait for a model slot'},
   api:      {layer: 'interface',  cls: 'app', title: 'API',            sub: 'FastAPI · /ask /search'},
   embed:    {layer: 'retrieval',  cls: 'mdl', title: 'Embed query',    sub: 'nomic-embed-text · Ollama'},
   vector:   {layer: 'retrieval',  cls: 'idx', title: 'Vector search',  sub: 'cosine · SQLite'},
@@ -513,15 +509,15 @@ const NODES = {
 };
 // Each step and the steps that feed it. Edges are drawn between whatever boxes these map to.
 const FEEDS = {extract: ['source'], chunk: ['extract'], embed_docs: ['chunk'], store: ['embed_docs'], tokens: ['chunk'], fts: ['tokens'],
-  api: ['client'], embed: ['api'], vector: ['embed'], keyword: ['api'],
-  fusion: ['vector','keyword'], prompt: ['fusion'], tools: ['prompt'], generate: ['prompt', 'tools'], answer: ['generate']};
+  api: ['client'], embed: ['api'], terms: ['api'], vector: ['embed'], keyword: ['terms'],
+  fusion: ['vector','keyword'], memory: ['client'], prompt: ['fusion', 'memory', 'budget'], queue: ['prompt'], tools: ['queue'], generate: ['tools', 'queue'], answer: ['generate']};
 
 // ---- where each step runs --------------------------------------------------------
 const LOC = {
   browser: 'Your browser', api: 'api container', ollama: 'Ollama · runner GPU', volume: 'index volume', docs: 'docs folder'};
 const WHERE = {source: 'docs', files: 'docs', extract: 'api', chunk: 'api', embed_docs: 'ollama', vecstore: 'ollama', store: 'volume', tokens: 'api', fts: 'volume',
   client: 'browser', api: 'api', embed: 'ollama', vector: 'api', keyword: 'volume', retrieve: 'api', fusion: 'api',
-  prompt: 'api', tools: 'api', generate: 'ollama', answer: 'api'};
+  prompt: 'api', tools: 'api', generate: 'ollama', answer: 'api', terms: 'api', memory: 'browser', budget: 'api', queue: 'api'};
 const locChip = id => WHERE[id] ? `<span class="loc l-${WHERE[id]}">${LOC[WHERE[id]]}</span>` : '';
 // Which hops between machines/containers each step uses (see the Infrastructure layer).
 const HOPS_OF = {client: ['br-ts', 'ts-api'], api: ['ts-api'], embed: ['api-oll'], embed_docs: ['api-oll'], generate: ['api-oll'],
@@ -573,6 +569,7 @@ function setRag(m){
 }
 function renderRag(){
   const sec = $('ragtype'), m = ragMode();
+  if (!sec) return;
   const row = (k, l) => `<tr><th>${l}</th>${['keyword', 'dense', 'hybrid'].map(x => `<td class="${x === m ? 'sel' : ''}">${esc(RAG[x][k])}</td>`).join('')}</tr>`;
   sec.innerHTML = `<div class="lhead"><span class="ltitle">Which kind of RAG: how passages are found</span></div>
     <div class="ragbar"><div class="seg" role="radiogroup" aria-label="Search type">
@@ -659,6 +656,14 @@ const INFO = {
     see: 'Switch it off and ask about an exact name such as BackgroundTasks: compare the hits.', code: 'store.py · keyword_search()'},
   fusion: {def: 'Reciprocal rank fusion: combining two ranked lists by summing 1 / (60 + rank).', job: 'Passages near the top of both lists win, without having to compare cosine scores with BM25 scores directly.',
     see: 'With either search off there is only one list, so fusion just passes it through.', code: 'retrieval.py · reciprocal_rank_fusion()'},
+  terms: {def: 'The question\'s words, as keyword search uses them.', job: 'The question is lower-cased and split into words; each word becomes a term in an OR query, like "cookie" OR "read". No model is involved, so this takes microseconds.',
+    see: 'Open row 5 to compare keyword, vector and hybrid search on one question.', code: 'store.py · fts_query()'},
+  memory: {def: 'Earlier turns: what this user asked and was answered before.', job: 'With memory on, the chat sends the user\'s earlier questions and answers with the new one, so "can I make it optional?" knows what "it" is. Each user in the chat has their own.',
+    see: 'Ask a follow-up with memory on, then with it off.', code: 'server.py · /ask history'},
+  budget: {def: 'The window budget: making sure the prompt fits in the model\'s context window.', job: 'Estimates each part of the prompt in tokens, keeps room for the answer, and cuts the oldest turns or the lowest passages when it doesn\'t fit.',
+    see: 'Set the window to 1k in Context window and ask three follow-ups.', code: 'context.py · fit_context()'},
+  queue: {def: 'The queue: a line in front of the model.', job: 'The model can only write a few answers at once (its slots). Other questions wait here, first in, first out, and are turned away if the line is full.',
+    see: 'In Load and queue, send six users at once with two slots.', code: 'modelqueue.py · ModelQueue.slot()'},
   tools: {def: 'Tools: functions the model can ask the app to run, like a calculator or a clock.', job: 'The model is shown each ticked tool\'s name, description and inputs. If it asks for one, the app runs it and adds the result to the conversation, then the model writes its answer. These are the same tools as the Tools tab, called directly instead of through an MCP server.',
     see: 'Ask "What is 37 × 91, and what time is it in Tokyo?" and watch this step light up. Untick a tool in the Tools tab and ask again.', code: 'tools.py · call_rounds()'},
   prompt: {def: 'The text the model actually reads.', job: 'A fixed instruction (answer only from the passages, cite them), the numbered passages, then the question.',
@@ -682,17 +687,102 @@ function aboutHTML(id){
 }
 const swBtn = k => `<button type="button" class="sw" role="switch" aria-checked="${sw[k]}" data-sw="${k}" title="${SWITCHES[k].label}: ${sw[k] ? 'on' : 'off'}"></button>`;
 
-const saved = JSON.parse(localStorage.getItem('aa.expanded') || 'null');
-const expanded = Object.assign({assembly: true, infra: true, indexing: false, interface: false, retrieval: true, generation: false}, saved || {});
-const LAYERS = ['infra', 'indexing', 'interface', 'retrieval', 'assembly', 'generation'];
+// Some server events become steps of their own on the grid.
+function gridEvents(ev){
+  const {node, state} = ev;
+  if (node === 'keyword' && state === 'start') return [{...ev, node: 'terms'}, {...ev, node: 'terms', state: 'end', ms: 0}, ev];
+  if (node === 'keyword' && state === 'skip') return [{...ev, node: 'terms'}, ev];
+  if (node === 'context' && state === 'plan'){
+    const out = [{...ev, node: 'budget', state: 'start'}, {...ev, node: 'budget', state: 'end'}];
+    const turns = (ev.parts || []).filter(p => p.kind === 'history' && !p.dropped).length;
+    if (turns) out.unshift({rid: ev.rid, t: ev.t, node: 'memory', state: 'start'}, {rid: ev.rid, t: ev.t, node: 'memory', state: 'end', turns});
+    return out;
+  }
+  if (node === 'queue'){
+    if (state === 'wait') return [{...ev, state: 'start'}];
+    if (state === 'admit') return [{...ev, state: 'end', ms: ev.waited_ms}];
+    if (state === 'reject') return [{...ev, state: 'error'}];
+    return [];
+  }
+  return [ev];
+}
 
-// Which box shows a step: expanded retrieval folds vector + keyword into one "Retrieve" stage.
-const boxOf = n => {
-  if (expanded.retrieval && (n === 'vector' || n === 'keyword')) return 'retrieve';
-  if (expanded.indexing && (n === 'source' || n === 'extract')) return 'files';
-  if (expanded.indexing && (n === 'embed_docs' || n === 'store')) return 'vecstore';
-  return n;
-};
+// ---- the stage grid: one row per stage, side by side = the same phase ------------
+const openRows = new Set(JSON.parse(localStorage.getItem('aa.rows') || '[8, 11]'));
+let showLoc = localStorage.getItem('aa.loc') === '1';
+let idxFolded = localStorage.getItem('aa.idxfold') === '1';
+const saveRows = () => localStorage.setItem('aa.rows', JSON.stringify([...openRows]));
+// The detail views ask "is this part open?": each answers from the rows.
+const expanded = {
+  get infra(){ return showLoc; }, get indexing(){ return false; }, get interface(){ return openRows.has(4); },
+  get retrieval(){ return openRows.has(6); }, get assembly(){ return openRows.has(8); }, get generation(){ return openRows.has(11); }};
+const ROWS = [
+  {n: 1, phase: 'index', name: 'Collect', sub: 'which files', cells: [[], ['source'], []], tab: ['kb', 'Knowledge base'], open: ['files']},
+  {n: 2, phase: 'index', name: 'Prepare', sub: 'text, then passages', cells: [[], ['extract', 'chunk'], []], open: ['chunk']},
+  {n: 3, phase: 'index', name: 'Index', sub: 'both lanes at once', cells: [['embed_docs', 'store'], [], ['tokens', 'fts']], lane: true, open: ['vecstore', 'ftsinfo']},
+  {n: 4, phase: 'ask', name: 'Ask', sub: 'who, and what came before', cells: [[], ['client', 'api'], []], tab: ['', 'Chat panel →'], open: ['client', 'api']},
+  {n: 5, phase: 'ask', name: 'Encode', sub: 'question → search input', cells: [['embed'], [], ['terms']], lane: true, rag: true, open: ['embed', 'rag']},
+  {n: 6, phase: 'ask', name: 'Search', sub: '30 candidates each', cells: [['vector'], [], ['keyword']], lane: true, open: ['retrieve']},
+  {n: 7, phase: 'ask', name: 'Rank', sub: 'hybrid only', cells: [[], ['fusion'], []], open: ['fusion']},
+  {n: 8, phase: 'ask', name: 'Assemble', sub: 'fit it in the window', cells: [['memory'], ['prompt'], ['budget']], tab: ['context', 'Context window'], open: ['prompt', 'budget']},
+  {n: 9, phase: 'ask', name: 'Wait', sub: 'for a model slot', cells: [[], ['queue'], []], tab: ['load', 'Load and queue'], open: ['queue']},
+  {n: 10, phase: 'ask', name: 'Act', sub: 'optional', cells: [[], ['tools'], []], tab: ['mcp', 'Tools'], open: ['tools']},
+  {n: 11, phase: 'ask', name: 'Write', sub: 'token by token', cells: [[], ['generate'], []], open: ['gen']},
+  {n: 12, phase: 'ask', name: 'Deliver', sub: 'back to the chat', cells: [[], ['answer'], []], open: ['answer']},
+];
+const LAYERS = ['grid'];
+const boxOf = n => n === 'context' ? 'budget' : n;
+function renderLayer(){ renderGrid(); }
+function rowOpenHTML(r){
+  const card = (cls, title, sub, body) => `<div class="node stage ${cls}"><div class="t"><span>${title}</span></div><div class="s">${sub}</div><div class="detail">${body}</div></div>`;
+  const parts = r.open.map(k => {
+    if (k === 'rag') return '<div class="rowwide ragsec" id="ragtype"></div>';
+    if (k === 'gen') return `<div class="rowwide genview"><div class="node stage app ctxpanel"><div class="t"><span>Context the model can draw on</span></div>
+         <div class="s">live: which passage each part of the answer uses</div><div class="detail" data-detail="ctx">${detail('ctx')}</div></div>${stage('generate', 0)}</div>`;
+    if (k === 'ftsinfo') return card('idx', '3b · Keyword index', 'words → passages · SQLite FTS5',
+      `<p>Built from the same chunks in the same pass. FTS5 lower-cases each passage, splits it into words and trims their endings (Porter stemming), then records which passages contain each word and how often.</p><p class="muted">Keyword search reads it with BM25: more of the question's words, and rarer words, score higher. No model is involved.</p>`);
+    if (k === 'budget') return card('app', 'Window budget', 'what fits in the context window, and what was cut', `<div id="ctxMini"><p class="muted">Ask a question to see how much of the window it filled.</p></div><p><a href="#/context">Open Context window</a> to change the window size and what gets cut.</p>`);
+    if (k === 'queue') return card('app', 'Queue', 'first in, first out, in front of the model', `<div data-detail="queue">${detail('queue')}</div>`);
+    return stage(k, 0);
+  }).join('');
+  return `<div class="sdetail" data-row-detail="${r.n}">${parts}</div>`;
+}
+function renderGrid(){
+  const g = $('sgrid'); if (!g) return;
+  const m = ragMode(), fadeD = !sw.vector, fadeS = !sw.keyword;
+  let i = 0;
+  const cell = (ids, lane, r) => `<div class="cell ${lane}${r.lane ? ' lanecell' : ''}${r.lane && ((lane === 'dense' && fadeD) || (lane === 'sparse' && fadeS)) ? ' faded' : ''}">${ids.map(id => nodeHTML(id, i++, 'g')).join('')}</div>`;
+  const tab = r => r.rag
+    ? `<div class="seg mini" role="radiogroup" aria-label="Search type">${['keyword', 'dense', 'hybrid'].map(x => `<button type="button" role="radio" aria-checked="${x === m}" data-rag="${x}">${{keyword: 'Keyword', dense: 'Vector', hybrid: 'Hybrid'}[x]}</button>`).join('')}</div>`
+    : r.tab ? (r.tab[0] ? `<a href="#/${r.tab[0]}">${r.tab[1]} →</a>` : `<span>${r.tab[1]}</span>`) : '';
+  const row = r => `<div class="srow${openRows.has(r.n) ? ' open' : ''}" data-row="${r.n}"${r.phase === 'index' ? ' data-layer="indexing"' : ''}>
+      <button type="button" class="sg" data-rowtog="${r.n}" aria-expanded="${openRows.has(r.n)}"><b>${r.n} · ${r.name}</b><small>${r.sub}</small>${chevron}</button>
+      ${cell(r.cells[0], 'dense', r)}${cell(r.cells[1], 'shared', r)}${cell(r.cells[2], 'sparse', r)}<div class="stab">${tab(r)}</div></div>
+    ${openRows.has(r.n) ? rowOpenHTML(r) : ''}`;
+  g.innerHTML = `<div class="shead"><span></span><span class="dense">dense lane · meaning</span><span>shared</span><span class="sparse">sparse lane · exact words</span><span>sidebar tab</span></div>
+    <div class="phase"><button type="button" class="phead" data-fold aria-expanded="${!idxFolded}">Before any question · indexing${chevron}</button>
+      <span class="idxbar"><button type="button" class="pbtn go" data-ingest="0">Index changes</button>
+      <button type="button" class="pbtn" data-ingest="1">Rebuild all</button><span class="msg" id="idxmsg">${idxLine()}</span></span></div>
+    ${idxFolded ? '' : ROWS.filter(r => r.phase === 'index').map(row).join('')}
+    <div class="phase"><span class="phead">Each question</span><span class="msg">${m === 'none' ? 'no search is switched on' : 'searching with ' + RAG[m].name}</span></div>
+    ${ROWS.filter(r => r.phase === 'ask').map(row).join('')}`;
+  g.querySelectorAll('[data-ingest]').forEach(b => { b.disabled = !!idx.running; b.onclick = () => runIngest(b.dataset.ingest === '1'); });
+  dia.classList.toggle('showloc', showLoc);
+  const ip = $('infraPanel'); ip.hidden = !showLoc;
+  if (showLoc) ip.innerHTML = `<div class="lhead"><span class="ltitle">Infrastructure: where each part runs</span></div>${infraHTML()}`;
+  if ($('ragtype')) renderRag();
+  window.ctxRenderMini?.();
+  drawVector();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest?.('[data-rowtog]');
+  if (t){ const n = +t.dataset.rowtog; openRows.has(n) ? openRows.delete(n) : openRows.add(n); saveRows(); renderAll(); return; }
+  if (e.target.closest?.('[data-fold]')){ idxFolded = !idxFolded; localStorage.setItem('aa.idxfold', idxFolded ? '1' : '0'); renderAll(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'locTog') return;
+  showLoc = e.target.checked; localStorage.setItem('aa.loc', showLoc ? '1' : '0'); renderAll();
+});
 
 // ---- latest request's data, for the expanded views -------------------------------
 let data = {};          // node -> merged payloads of the latest request
@@ -715,7 +805,8 @@ function nodeHTML(id, i, extraCls = '', title, sub, body = ''){
   const unused = UNUSED(id);
   const cls = [n.cls || '', extraCls, isOff(id) || unused ? 'off' : '', openInfo.has(id) ? 'withinfo' : ''].join(' ');
   if (unused) body = `<div class="unusedtag">built, but not searched in ${RAG[ragMode()]?.short || 'this mode'}</div>` + body;
-  return `<div class="node ${cls}" data-box="${id}" style="--i:${i}">
+  const attr = extraCls.includes('stage') ? 'data-stage' : 'data-box';
+  return `<div class="node ${cls}" ${attr}="${id}" data-loc="${WHERE[id] || ''}" style="--i:${i}">
     <div class="t"><span>${esc(title || n.title)}</span><span class="acts"><span class="ms mono"></span>${own}${info}</span></div>
     <div class="s">${esc(sub || n.sub)}</div>${extraCls.includes('stage') ? '' : `<div class="locrow">${locChip(id)}</div>`}
     ${openInfo.has(id) ? aboutHTML(id) : ''}${body}</div>`;
@@ -731,51 +822,6 @@ function swSummary(){
   const off = Object.keys(SWITCHES).filter(k => !sw[k]);
   $('swsum').innerHTML = off.length ? `Switched off: ${off.map(k => SWITCHES[k].label).join(', ')} · <button type="button" id="swreset">turn all back on</button>` : '';
   $('swreset')?.addEventListener('click', () => { Object.keys(sw).forEach(k => sw[k] = true); localStorage.setItem('aa.switches', JSON.stringify(sw)); renderAll(); swSummary(); });
-}
-
-function renderLayer(layer){
-  const sec = document.querySelector(`[data-layer="${layer}"]`);
-  const open = expanded[layer];
-  const label = {assembly: 'Prompt assembly', infra: 'Infrastructure: where each part runs', indexing: 'Indexing', interface: 'Interface', retrieval: 'Retrieval', generation: 'Generation'}[layer];
-  let body;
-  if (layer === 'infra'){
-    body = open ? infraHTML() : `<div class="infra-sum">${['browser','api','ollama','volume','docs'].map(k => `<span class="loc l-${k}">${LOC[k]}</span>`).join('<span>·</span>')}</div>`;
-  } else if (layer === 'indexing'){
-    body = (open
-      ? `<div class="stages">${stage('files', 0)}${stage('chunk', 1)}${stage('vecstore', 2)}</div>`
-      : `<div class="fork">${['source','extract','chunk'].map((n, i) => `<div class="trunk">${nodeHTML(n, i, 'sm')}</div>`).join('')}
-           <div class="ixlane"><span class="lanetag">dense · for vector search</span>${nodeHTML('embed_docs', 3, 'sm')}${nodeHTML('store', 4, 'sm')}</div>
-           <div class="ixlane"><span class="lanetag">sparse · for keyword search</span>${nodeHTML('tokens', 3, 'sm')}${nodeHTML('fts', 4, 'sm')}</div></div>`)
-      + `<div class="idxbar"><button type="button" class="pbtn go" data-ingest="0">Index changes</button>
-         <button type="button" class="pbtn" data-ingest="1">Rebuild all</button><span class="msg" id="idxmsg">${idxLine()}</span></div>`;
-  } else if (layer === 'interface'){
-    body = open
-      ? `<div class="stages two">${stage('client', 0)}${stage('api', 1)}</div>`
-      : `<div class="rows"><div class="row">${nodeHTML('client', 0)}</div><div class="row">${nodeHTML('api', 1)}</div></div>`;
-  } else if (layer === 'retrieval'){
-    body = open
-      ? `<div class="stages">${stage('embed', 2)}${stage('retrieve', 3)}${stage('fusion', 4)}</div>`
-      : `<div class="grid2">
-           <div class="c1"><span class="lanetag">dense</span>${nodeHTML('embed', 2)}</div><div class="c2 tagonly"><span class="lanetag">sparse</span></div>
-           <div class="c1">${nodeHTML('vector', 3)}</div><div class="c2">${nodeHTML('keyword', 4)}</div>
-           <div class="span">${nodeHTML('fusion', 5)}</div></div>`;
-  } else if (layer === 'assembly'){
-    body = open ? `<div class="stages">${stage('prompt', 6)}</div>` : `<div class="rows"><div class="row">${nodeHTML('prompt', 6)}</div></div>`;
-  } else {
-    body = open
-      ? `<div class="stages">${stage('tools', 7)}</div><div class="genview"><div class="node stage app ctxpanel"><div class="t"><span>Context the model can draw on</span></div>
-           <div class="s">live: which passage each part of the answer uses</div><div class="detail" data-detail="ctx">${detail('ctx')}</div></div>
-         ${stage('generate', 7)}<div class="ans">${stage('answer', 8)}</div></div>`
-      : `<div class="rows"><div class="row">${nodeHTML('tools', 7)}${nodeHTML('generate', 8)}</div><div class="row">${nodeHTML('answer', 9)}</div></div>`;
-  }
-  sec.innerHTML = `<div class="lhead"><span class="ltitle">${label}</span>
-      <button class="ltog" type="button" aria-expanded="${open}">${open ? 'Collapse' : 'Expand'}${chevron}</button></div>${body}`;
-  sec.querySelectorAll('[data-ingest]').forEach(b => { b.disabled = !!idx.running; b.onclick = () => runIngest(b.dataset.ingest === '1'); });
-  sec.querySelector('.ltog').onclick = () => {
-    expanded[layer] = !expanded[layer];
-    localStorage.setItem('aa.expanded', JSON.stringify(expanded));
-    renderAll();
-  };
 }
 
 const STAGES = {
@@ -795,7 +841,7 @@ const STAGES = {
 function stage(id, i){
   const s = STAGES[id];
   const sws = (SW_OF[id] || []).length > 1 ? `<div class="swrow" style="display:flex;gap:14px;flex-wrap:wrap">${SW_OF[id].map(k => `<label style="display:flex;gap:6px;align-items:center;font-size:12px">${swBtn(k)}${SWITCHES[k].label}</label>`).join('')}</div>` : '';
-  return nodeHTML(id, i, 'stage ' + s.cls, s.title, s.sub, `<div class="locrow">${locChip(id)}</div>${sws}<div class="detail" data-detail="${id}">${detail(id)}</div>`);
+  return nodeHTML(id, i, 'stage ' + s.cls, s.title.replace(/^\d+ · /, ''), s.sub, `<div class="locrow">${locChip(id)}</div>${sws}<div class="detail" data-detail="${id}">${detail(id)}</div>`);
 }
 
 let topo = null;
@@ -860,12 +906,11 @@ function lightInfra(ev){
   }
 }
 async function loadTopology(){
-  try { topo = await fetch('/topology').then(r => r.json()); if (expanded.infra){ renderLayer('infra'); requestAnimationFrame(layoutWires); } } catch {}
+  try { topo = await fetch('/topology').then(r => r.json()); if (showLoc){ renderGrid(); requestAnimationFrame(layoutWires); } } catch {}
 }
 
 function renderAll(){
-  renderRag();
-  for (const l of LAYERS) renderLayer(l);
+  renderGrid();
   requestAnimationFrame(() => { layoutWires(); paint(); });
   document.fonts?.ready.then(layoutWires);
 }
@@ -1055,6 +1100,13 @@ function detail(id){
         <p class="muted">Passages high in both lists win. The top ${f.k} go into the final prompt, in this order, as [1] to [${f.k}].</p></div>`;
   }
   case 'prompt': return finalPrompt();
+  case 'queue': {
+    const q = d.queue;
+    if (!q) return wait('Each question waits here for one of the model\'s slots. With several users asking at once, some wait longer.');
+    return `<dl class="kv"><dt>Place in line</dt><dd>${q.position ?? '…'}</dd><dt>Slots in use</dt><dd>${q.active ?? '…'} of ${q.slots ?? '…'}</dd>
+      <dt>Waited</dt><dd>${q.waited_ms != null ? fmt(q.waited_ms) : 'waiting…'}</dd></dl>
+      <p class="muted">Retrieval runs straight away; only the model is shared. <a href="#/load">Load and queue</a> sends many users at once and changes the number of slots.</p>`;
+  }
   case 'tools': {
     if (!sw.tools) return skipNote('Tools are switched off, so the model answers from the passages alone.');
     const log = d.toolsLog || [];
@@ -1298,9 +1350,10 @@ function layoutWires(){
   }
   const ans = boxEl('answer'), cli = boxEl('client');
   if (ans && cli){
-    const A = rectOf(ans), C = rectOf(cli), L = 8, r = 14;
-    const xa = A.x + A.w/2, ya = A.y + A.h, yd = ya + 18, yc = C.y + C.h/2;
-    add('answer>client', `M${xa},${ya} V${yd - r} Q${xa},${yd} ${xa - r},${yd} H${L + r} Q${L},${yd} ${L},${yd - r} V${yc + r} Q${L},${yc} ${L + r},${yc} H${C.x}`, 'ret', 'app');
+    // back up the left edge of the dense lane, past the stage labels
+    const lane = dia.querySelector('.cell.dense'), A = rectOf(ans), C = rectOf(cli), r = 14;
+    const L = lane ? rectOf(lane).x - 8 : 8, ya = A.y + A.h / 2, yc = C.y + C.h / 2;
+    add('answer>client', `M${A.x},${ya} H${L + r} Q${L},${ya} ${L},${ya - r} V${yc + r} Q${L},${yc} ${L + r},${yc} H${C.x}`, 'ret', 'app');
   }
   paint(); drawCtx(); drawInfra();
 }
@@ -1528,7 +1581,7 @@ function trimHistory(){
 function showRequest(rid){ // put an earlier question back on the diagram
   if (rid === currentRid || !dataByRid.has(rid)) return;
   currentRid = rid; data = dataByRid.get(rid); genText = genByRid.get(rid) || ''; gen = genStateByRid.get(rid) || newGen();
-  LAYERS.forEach(l => expanded[l] && renderLayer(l)); drawVector(); requestAnimationFrame(layoutWires); renderLog();
+  renderGrid(); requestAnimationFrame(layoutWires); renderLog();
 }
 
 // ---- tracing a cited passage back through every step ---------------------------
@@ -1552,10 +1605,8 @@ function traceCitation(rid, n){
   showRequest(rid);
   const f = dataByRid.get(rid)?.fusion?.final?.[n - 1];
   selected = f ? {rid, id: f.id, n} : null;
-  if (!expanded.retrieval){ expanded.retrieval = true; localStorage.setItem('aa.expanded', JSON.stringify(expanded)); renderAll(); }
-  else ['retrieve', 'fusion'].forEach(refreshDetail);
-  if (!expanded.assembly){ expanded.assembly = true; localStorage.setItem('aa.expanded', JSON.stringify(expanded)); renderAll(); }
-  else refreshDetail('prompt');
+  if (![6, 7, 8].every(n => openRows.has(n))){ [6, 7, 8].forEach(n => openRows.add(n)); saveRows(); renderAll(); }
+  else ['retrieve', 'fusion', 'prompt'].forEach(refreshDetail);
   $('lineage').innerHTML = lineage(rid, n);
   setTab('trace');
   const fb = boxEl('prompt');
@@ -1580,8 +1631,8 @@ function connect(){
   es.onmessage = m => {
     const ev = JSON.parse(m.data);
     AA.emit(ev);
-    if (ev.sim || !(NODES[ev.node] || INDEX_NODES.has(ev.node))) return; // other tabs' events
-    enqueue(ev);
+    if (ev.sim) return;
+    for (const e of gridEvents(ev)) if (NODES[e.node] || INDEX_NODES.has(e.node)) enqueue(e); // others belong to other tabs
   };
   es.onerror = () => { $('dot').className = 'dot bad'; $('status').textContent = 'reconnecting'; };
 }

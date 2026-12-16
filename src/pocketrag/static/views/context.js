@@ -79,6 +79,7 @@
   }
 
   // the same picture, small, under Generation on the Pipeline tab
+  window.ctxRenderMini = () => renderMini();
   function renderMini(){
     const el = document.getElementById('ctxMini'), t = turns[turns.length - 1];
     if (!el || !t) return;
