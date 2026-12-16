@@ -743,7 +743,7 @@ function rowOpenHTML(r){
       `<p>Built from the same chunks in the same pass. FTS5 lower-cases each passage, splits it into words and trims their endings (Porter stemming), then records which passages contain each word and how often.</p><p class="muted">Keyword search reads it with BM25: more of the question's words, and rarer words, score higher. No model is involved.</p>`);
     if (k === 'budget') return card('app', 'Window budget', 'what fits in the context window, and what was cut', `<div id="ctxMini"><p class="muted">Ask a question to see how much of the window it filled.</p></div><p><a href="#/context">Open Context window</a> to change the window size and what gets cut.</p>`);
     if (k === 'queue') return card('app', 'Queue', 'first in, first out, in front of the model', `<div data-detail="queue">${detail('queue')}</div>`);
-    return stage(k, 0);
+    return k === 'prompt' ? `<div class="rowwide">${stage(k, 0)}</div>` : stage(k, 0);
   }).join('');
   return `<div class="sdetail" data-row-detail="${r.n}">${parts}</div>`;
 }
@@ -751,7 +751,7 @@ function renderGrid(){
   const g = $('sgrid'); if (!g) return;
   const m = ragMode(), fadeD = !sw.vector, fadeS = !sw.keyword;
   let i = 0;
-  const cell = (ids, lane, r) => `<div class="cell ${lane}${r.lane ? ' lanecell' : ''}${r.lane && ((lane === 'dense' && fadeD) || (lane === 'sparse' && fadeS)) ? ' faded' : ''}">${ids.map(id => nodeHTML(id, i++, 'g')).join('')}</div>`;
+  const cell = (ids, lane, r) => `<div class="cell ${lane}${r.lane ? ' lanecell' : ''}${r.lane && ids.length > 1 ? ' stack' : ''}${r.lane && ((lane === 'dense' && fadeD) || (lane === 'sparse' && fadeS)) ? ' faded' : ''}">${ids.map(id => nodeHTML(id, i++, 'g')).join('')}</div>`;
   const tab = r => r.rag
     ? `<div class="seg mini" role="radiogroup" aria-label="Search type">${['keyword', 'dense', 'hybrid'].map(x => `<button type="button" role="radio" aria-checked="${x === m}" data-rag="${x}">${{keyword: 'Keyword', dense: 'Vector', hybrid: 'Hybrid'}[x]}</button>`).join('')}</div>`
     : r.tab ? (r.tab[0] ? `<a href="#/${r.tab[0]}">${r.tab[1]} →</a>` : `<span>${r.tab[1]}</span>`) : '';
