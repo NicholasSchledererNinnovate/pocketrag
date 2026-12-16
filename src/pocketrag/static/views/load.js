@@ -34,13 +34,13 @@
             <div style="flex:1;min-width:240px" class="chart"><span class="note">Queue over time</span><div id="lQChart"></div></div>
           </div></div>
         <h2 style="margin-top:22px">Each user's requests</h2>
-        <div class="card"><ul class="legend" id="lLegend" style="margin-bottom:10px"></ul><div class="lanesim" id="lLanes"><p class="note">Press Start.</p></div><div class="axis" id="lAxis"></div></div>
+        <div class="card"><ul class="klegend" id="lLegend" style="margin-bottom:10px"></ul><div class="lanesim" id="lLanes"><p class="note">Press Start.</p></div><div class="axis" id="lAxis"></div></div>
         <h2 style="margin-top:22px">Runs to compare</h2>
         <div class="card" id="lPast"></div>
       </div>
     </div>`;
   const $ = id => root.querySelector('#' + id);
-  $('lLegend').innerHTML = PH.map(([, l, c]) => `<li><span class="sw ${c}"></span>${l}</li>`).join('') + '<li><span class="sw" style="background:#b0443c"></span>Turned away</li>';
+  $('lLegend').innerHTML = PH.map(([, l, c]) => `<li><span class="kdot ${c}"></span>${l}</li>`).join('') + '<li><span class="kdot" style="background:#b0443c"></span>Turned away</li>';
 
   const bindRange = (id, key, fmt, apply) => {
     const el = $(id); el.value = key in cfg ? cfg[key] : qs[key];
@@ -65,7 +65,7 @@
   }
 
   $('lGo').addEventListener('click', async () => {
-    const r = await fetch('/sim/start', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({...cfg, collection: AA.collection === 'fastapi-docs' ? 'fastapi-docs' : AA.collection})});
+    const r = await fetch('/sim/start', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({...cfg, collection: 'fastapi-docs'})});
     const j = await r.json(); if (!r.ok){ alert(j.detail || 'Could not start'); }
   });
   $('lStop').addEventListener('click', () => fetch('/sim/stop', {method: 'POST'}));
@@ -104,7 +104,7 @@
       <line class="ax" x1="${L}" x2="${W - 6}" y1="${y(0)}" y2="${y(0)}"/><text x="${L - 4}" y="${y(ymax) + 4}" text-anchor="end">${ymax}</text><text x="${L - 4}" y="${y(0) + 3}" text-anchor="end">0</text>
       <path d="${step(h => h.active)}" fill="none" stroke="#257de0" stroke-width="2"/><path d="${step(h => h.waiting)}" fill="none" stroke="#f47230" stroke-width="2"/>
       <text x="${W - 6}" y="${H - 3}" text-anchor="end">${sec(span)}</text></svg>
-      <ul class="legend"><li><span class="sw k1"></span>generating</li><li><span class="sw k2"></span>waiting</li></ul>`;
+      <ul class="klegend"><li><span class="kdot k1"></span>generating</li><li><span class="kdot k2"></span>waiting</li></ul>`;
   }
 
   function paintLanes(){

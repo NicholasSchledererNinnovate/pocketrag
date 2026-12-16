@@ -95,18 +95,18 @@
       ev.usage?.prompt_tokens ? ev.usage.prompt_tokens + ' prompt tokens' : ''].filter(Boolean).join(' · ');
     const shape = a === b
       ? `<div class="loop" style="left:${(a + .5) * 25}%"></div>`
-      : `<div class="arrow ${b > a ? 'r' : 'l'}" style="left:${(lo + .5) * 25}%;width:${(hi - lo) * 25}%"></div>`;
-    const lblL = a === b ? (a + .5) * 25 - 12 : (lo + .5) * 25, lblW = a === b ? 36 : Math.max((hi - lo) * 25, 25);
+      : `<div class="arrow ${b > a ? 'r' : 'l'}" style="margin-left:${(lo + .5) * 25}%;width:${(hi - lo) * 25}%"></div>`;
+    const self = a === b, lblL = self ? (a + .5) * 25 + 3 : (lo + .5) * 25, lblW = self ? 44 : (hi - lo) * 25;
     return `<div class="msgrow ${cls}" data-i="${i}">
-      <div class="lbl" style="left:${lblL}%;width:${lblW}%" role="button" tabindex="0" aria-expanded="${open.has(i)}">${esc(ev.title)}<br><small>${esc(meta)}</small></div>${shape}</div>
+      <div class="lbl${self ? ' side' : ''}" style="margin-left:${lblL}%;width:${lblW}%" role="button" tabindex="0" aria-expanded="${open.has(i)}">${esc(ev.title)}<br><small>${esc(meta)}</small></div>${shape}</div>
       ${open.has(i) && ev.payload != null ? `<div class="payload"><pre>${esc(typeof ev.payload === 'string' ? ev.payload : ev.payload.template ?? JSON.stringify(ev.payload, null, 2))}</pre></div>` : ''}
       ${ev.kind === 'answer' && ev.payload?.text ? `<div class="answerbox">${esc(ev.payload.text)}</div>` : ''}`;
   }
   function pendingHTML(){
     const last = events[events.length - 1];
     if (!running || !last || !['rpc', 'model-request', 'ask'].includes(last.kind)) return '';
-    return `<div class="msgrow ${KIND[last.kind]}" style="min-height:30px"><div class="pending" style="left:${(LANE[last.to] + .5) * 25}%"></div>
-      <div class="lbl" style="left:${(LANE[last.to] + .5) * 25 - 10}%;width:30%;text-align:left;top:16px"><small>${last.to === 'model' ? 'the model is thinking…' : 'working…'}</small></div></div>`;
+    return `<div class="msgrow ${KIND[last.kind]}"><div class="pending" style="left:${(LANE[last.to] + .5) * 25}%"></div>
+      <div class="lbl side" style="margin-left:${(LANE[last.to] + .5) * 25 + 2}%;width:30%"><small>${last.to === 'model' ? 'the model is reading and thinking…' : 'working…'}</small></div></div>`;
   }
   function render(){
     $('mSeq').innerHTML = events.map(rowHTML).join('') + pendingHTML();

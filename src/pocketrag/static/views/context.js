@@ -20,7 +20,7 @@
         <div class="card">
           <div class="row-f" style="justify-content:space-between"><h3 id="cTitle">No question yet</h3><span class="note mono" id="cSum"></span></div>
           <div class="grid-tok" id="cGrid" role="img" aria-label="Context window, one square per ${CELL} tokens"></div>
-          <ul class="legend" id="cLegend"></ul>
+          <ul class="klegend" id="cLegend"></ul>
           <div id="cCut"></div>
           <details style="margin-top:10px"><summary class="note">Table view</summary><div id="cTable"></div></details>
         </div>
@@ -98,13 +98,13 @@
     const kinds = byKind(p);
     $('cTitle').textContent = `Turn ${turns.length}: ${t.q ? '“' + t.q.slice(0, 70) + (t.q.length > 70 ? '…' : '') + '”' : 'the latest question'}`;
     $('cSum').textContent = `${n(p.used)} of ${n(p.available)} usable tokens (window ${n(p.window)} − ${n(p.reserve)} for the answer)${t.real ? ` · Ollama counted ${n(t.real)}` : ''}`;
-    $('cLegend').innerHTML = KINDS.map(([k, l, c]) => k === 'reserve' ? `<li><span class="sw ${c} hatch"></span>${l} · ${n(p.reserve)}</li>` : kinds[k] ? `<li><span class="sw ${c}"></span>${l} · ${n(kinds[k])}</li>` : '').join('');
+    $('cLegend').innerHTML = KINDS.map(([k, l, c]) => k === 'reserve' ? `<li><span class="kdot ${c} hatch"></span>${l} · ${n(p.reserve)}</li>` : kinds[k] ? `<li><span class="kdot ${c}"></span>${l} · ${n(kinds[k])}</li>` : '').join('');
     const cut = p.parts.filter(x => x.dropped);
     $('cCut').innerHTML = cut.length ? `<p class="note" style="margin:10px 0 0">Cut to fit (${p.strategy === 'oldest' ? 'oldest turns first' : 'lowest-ranked passages first'}):</p>
-      <ul class="cut-list">${cut.map(x => `<li><span class="sw ${K[x.kind].cls}"></span><s>${esc(x.label)}</s><span class="note">${n(x.tokens)} tokens · ${esc(x.why || '')}</span></li>`).join('')}</ul>`
+      <ul class="cut-list">${cut.map(x => `<li><span class="kdot ${K[x.kind].cls}"></span><s>${esc(x.label)}</s><span class="note">${n(x.tokens)} tokens · ${esc(x.why || '')}</span></li>`).join('')}</ul>`
       : p.over ? `<p class="err" style="margin:10px 0 0">${n(p.over)} tokens over budget and nothing was cut. In a real ${n(p.window)}-token window the start of the prompt would be lost.</p>` : '';
     $('cTable').innerHTML = `<table class="t"><thead><tr><th>Part</th><th class="num">Tokens (est.)</th><th>Status</th></tr></thead><tbody>${p.parts.map(x =>
-      `<tr><td><span class="sw ${K[x.kind].cls}"></span> ${esc(x.label)}</td><td class="num">${n(x.tokens)}</td><td>${x.dropped ? 'cut' : 'sent'}</td></tr>`).join('')}</tbody></table>`;
+      `<tr><td><span class="kdot ${K[x.kind].cls}"></span> ${esc(x.label)}</td><td class="num">${n(x.tokens)}</td><td>${x.dropped ? 'cut' : 'sent'}</td></tr>`).join('')}</tbody></table>`;
   }
 
   function renderTurns(){
@@ -123,7 +123,7 @@
   function renderChart(){
     const pts = turns.filter(t => t.real && t.ttft != null);
     if (pts.length < 1){ $('cChart').innerHTML = '<p class="note">Appears after the first answer.</p>'; return; }
-    const W = 560, H = 200, L = 52, B = 30, T = 10, R = 12;
+    const W = 620, H = 200, L = 52, B = 30, T = 10, R = 12;
     const xmax = Math.max(1000, ...pts.map(p => p.real)) * 1.1, ymax = Math.max(500, ...pts.map(p => p.ttft)) * 1.15;
     const x = v => L + v / xmax * (W - L - R), y = v => H - B - v / ymax * (H - B - T);
     const ticks = (m, c) => Array.from({length: c + 1}, (_, i) => m / c * i);
