@@ -1217,8 +1217,8 @@ function ctxRanked(){
   return ctxRev ? r.reverse() : r;
 }
 const ctxListHTML = () => ctxRanked().map((p, k) => ctxItem(p, k)).join('');
-const ctxSortHTML = () => `<div class="seg mini">${[['use', 'Most used'], ['retrieval', 'Retrieval rank']].map(([k, l]) =>
-  `<button type="button" aria-pressed="${ctxOrder === k}" data-ctxorder="${k}">${l}</button>`).join('')}</div>
+const ctxSortHTML = () => `<div class="seg mini" role="radiogroup">${[['use', 'Most used'], ['retrieval', 'Retrieval rank']].map(([k, l]) =>
+  `<button type="button" role="radio" aria-checked="${ctxOrder === k}" data-ctxorder="${k}">${l}</button>`).join('')}</div>
   <button type="button" class="pbtn rev" data-ctxrev title="Reverse the order">${ctxRev ? 'Least first ↑' : 'Most first ↓'}</button>`;
 function ctxResort(){
   const list = document.querySelector('.ctxlist'); if (list) list.innerHTML = ctxListHTML();

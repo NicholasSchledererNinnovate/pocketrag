@@ -332,3 +332,7 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .toks.dim .tk{color:color-mix(in srgb,var(--ink) 45%,transparent)}
 .toks .tk.hm{color:var(--ink);background:color-mix(in srgb,var(--mdl) 16%,transparent)}
 .toks .tk.hs{color:var(--ink);background:color-mix(in srgb,var(--idx) 30%,transparent)}
+.ctxsort .seg{display:inline-flex;flex-direction:row;flex:none}
+.toks.dim .tk{background:none;box-shadow:none}
+.toks.dim .tk.hm{background:color-mix(in srgb,var(--mdl) 12%,transparent)}
+.toks.dim .tk.hs{background:color-mix(in srgb,var(--idx) 34%,transparent);box-shadow:inset 0 -2px 0 var(--idx)}
