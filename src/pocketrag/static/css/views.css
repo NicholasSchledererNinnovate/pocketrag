@@ -12,18 +12,13 @@
 .side a[aria-current] svg{color:var(--app-ink)}
 .side a:focus-visible{outline:2px solid var(--app);outline-offset:1px}
 .side-foot{margin-top:auto;padding:10px;font-size:12px}
-@media (max-width:860px){
-  body{grid-template-columns:1fr}
-  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px;border-right:0;border-bottom:1px solid var(--hair)}
-  .side .brand{width:100%;padding:0 4px 6px}.side a small{display:none}.side-foot{margin:0 0 0 auto}
-}
 
 /* pipeline: the chat as a full-height panel on the right */
 .view[data-view="pipeline"]{padding-top:0}
-.view[data-view="pipeline"] main{grid-template-columns:minmax(0,1fr) clamp(380px,32vw,540px);padding:0 0 0 clamp(12px,3vw,40px)}
+.view[data-view="pipeline"] main{grid-template-columns:minmax(0,1fr) clamp(340px,29vw,620px);padding:0 0 0 clamp(12px,2.4vw,40px);gap:clamp(16px,2vw,40px)}
 .view[data-view="pipeline"] .dia{padding-top:24px}
 .view[data-view="pipeline"] .chat{top:0;height:100vh;min-height:0;border-radius:0;border-width:0 0 0 1px}
-@media (max-width:1080px){.view[data-view="pipeline"] main{grid-template-columns:minmax(0,1fr);padding:0 12px}
+@media (max-width:900px){.view[data-view="pipeline"] main{grid-template-columns:minmax(0,1fr);padding:0 12px}
   .view[data-view="pipeline"] .chat{height:80vh;border-radius:16px;border-width:1px}}
 .grid-tok.mini{gap:1px}.grid-tok.mini i{border-radius:1px}
 .users{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px 0}
@@ -257,10 +252,10 @@ table.t tr[data-pick]:hover td{background:color-mix(in srgb,var(--app-tint) 50%,
 .toolchip.err{border-left-color:#b0443c}
 
 /* ---- the stage grid: rows are stages, columns are the dense lane, shared steps, sparse lane */
-.sgrid{--gut:112px;--tabc:96px;display:grid;gap:0;margin-top:8px}
-.shead,.srow{display:grid;grid-template-columns:var(--gut) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) var(--tabc);column-gap:10px;align-items:center}
+.sgrid{--gut:104px;display:grid;gap:0;margin-top:8px;container-type:inline-size}
+.shead,.srow{display:grid;grid-template-columns:var(--gut) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);column-gap:10px;align-items:center}
+.gutc{display:grid;gap:2px;min-width:0}
 .shead{font:10px "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:4px 0 8px;text-align:center}
-.shead span:last-child{text-align:right}
 .phase{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid var(--hair);padding:12px 0 6px;margin-top:6px}
 .phead{all:unset;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
 button.phead{cursor:pointer}button.phead:hover{color:var(--ink)}
@@ -276,16 +271,17 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .sg b{font-size:13px;font-weight:500}.sg small{grid-column:1;font-size:11px;color:var(--muted)}
 .sg svg{grid-column:2;grid-row:1/3;width:10px;height:10px;align-self:center;color:var(--muted);transition:transform var(--dur-chevron) var(--ease-out-soft)}
 .sg[aria-expanded="true"] svg{transform:rotate(180deg)}
-.cell{display:flex;gap:10px;justify-content:center;min-height:62px;align-items:center;border-radius:10px;padding:0 6px;
+.cell{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:62px;align-items:center;align-content:center;border-radius:10px;padding:0 6px;
   transition:filter var(--dur-hover) var(--ease-out-soft)}
 .cell.lanecell.dense{background:color-mix(in srgb,#257de0 5%,transparent)}
 .cell.lanecell.sparse{background:color-mix(in srgb,#f2a600 7%,transparent)}
 .cell.faded{filter:opacity(.45)}
-.node.g{width:auto;flex:1 1 0;max-width:230px;min-width:0;padding:7px 8px 7px 20px;min-height:50px;cursor:pointer}
+.node.g{width:auto;flex:1 1 118px;max-width:230px;min-width:0;padding:7px 8px 7px 20px;min-height:50px;cursor:pointer}
 .node.g::before{left:8px;top:14px}
-.node.g .t{font-size:12.5px;display:block;line-height:1.3}
-.node.g .t>span:first-child{overflow-wrap:anywhere}
-.node.g .acts{float:right;margin:0 0 2px 4px}
+/* title and its badges share a line while they fit; the badges wrap below the title, never into the subtitle */
+.node.g .t{font-size:12.5px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1px 6px;line-height:1.3}
+.node.g .t>span:first-child{min-width:0;overflow-wrap:normal;hyphens:manual}
+.node.g .acts{margin-left:auto;white-space:nowrap}
 .node.g .acts .ibtn{display:none}
 .node.g .s{font-size:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cell{gap:8px;padding:0 4px}
@@ -295,16 +291,17 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .showloc .node.g[data-loc]{box-shadow:inset 3px 0 0 var(--lc,transparent)}
 .node[data-loc="browser"]{--lc:var(--app)}.node[data-loc="api"]{--lc:#8a8f9c}.node[data-loc="ollama"]{--lc:var(--mdl)}
 .node[data-loc="volume"]{--lc:var(--idx)}.node[data-loc="docs"]{--lc:#9bbfa9}
-.stab{font-size:12px;text-align:right;color:var(--muted)}
+.stab{font-size:11.5px;color:var(--muted);padding:0 8px;line-height:1.3}
+.stab:empty{display:none}
 .stab a{color:var(--app-ink);text-decoration:none}.stab a:hover{text-decoration:underline}
 .seg.mini button{font-size:11px;padding:3px 6px}
-.sdetail{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;padding:6px 0 18px calc(var(--gut) + 14px);
+.sdetail{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;padding:6px 0 18px calc(var(--gut) + 10px);background:var(--paper);
   animation:drop var(--dur-open) var(--ease-out-soft) both}
 .sdetail .rowwide{grid-column:1/-1}
 .sdetail .genview{grid-template-columns:minmax(200px,280px) minmax(0,1fr)}
 .loctog{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);cursor:pointer}
 @media (prefers-reduced-motion:reduce){.sdetail{animation:fade var(--dur-open) linear both}}
-@media (max-width:1100px){.sgrid{--gut:96px;--tabc:84px}.sdetail{padding-left:0}}
+
 .cell.stack{flex-direction:column;align-items:stretch;padding:6px 10px;gap:14px}
 .cell.stack .node.g{max-width:none;flex:none}
 .sdetail{position:relative;z-index:2}
@@ -378,3 +375,22 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 /* the search comparison needs the full width for its three columns */
 .sdetail[data-row-detail="5"]{padding-left:0}
 .sdetail .ragsec{grid-column:1/-1}
+
+/* ---- stage grid, narrow containers (last, so it wins over the rules above) ---- */
+@container (max-width:760px){.sdetail{padding-left:0}}
+/* phone: one card per line, the lane named on its cell */
+@container (max-width:560px){
+  .shead{display:none}
+  .srow{grid-template-columns:minmax(0,1fr);row-gap:4px;padding:10px 0}
+  .gutc{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .sg{flex:1}
+  .cell:empty{display:none}
+  .cell,.cell.stack{flex-direction:column;align-items:stretch;min-height:0;padding:6px 8px;gap:8px}
+  .node.g,.cell.stack .node.g{max-width:none;flex:none;width:100%}
+  .cell.lanecell::before{font:10px "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .cell.lanecell.dense::before{content:"dense lane · meaning"}
+  .cell.lanecell.sparse::before{content:"sparse lane · exact words"}
+  .sdetail{grid-template-columns:minmax(0,1fr);padding:6px 0 18px}
+  .sdetail .genview{grid-template-columns:minmax(0,1fr)}
+  .sdetail .genview .ans{grid-column:1}
+}

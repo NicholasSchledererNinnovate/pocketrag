@@ -277,7 +277,7 @@ function rowOpenHTML(r){
     if (k === 'attn') return `<div class="rowwide node stage mdl attnpanel" id="attnBox"></div>`;
     if (k === 'ftsinfo') return card('idx', '3b · Keyword index', 'words → passages · SQLite FTS5',
       `<p>Built from the same chunks in the same pass. FTS5 lower-cases each passage, splits it into words and trims their endings (Porter stemming), then records which passages contain each word and how often.</p><p class="muted">Keyword search reads it with BM25: more of the question's words, and rarer words, score higher. No model is involved.</p>`);
-    if (k === 'budget') return card('app', 'Window budget', 'what fits in the context window, and what was cut', `<div id="ctxMini"><p class="muted">Ask a question to see how much of the window it filled.</p></div><p><a href="#/context">Open Context window</a> to change the window size and what gets cut.</p>`);
+    if (k === 'budget') return card('app rowwide', 'Window budget', 'what fits in the context window, and what was cut', `<div id="ctxMini"><p class="muted">Ask a question to see how much of the window it filled.</p></div><p><a href="#/context">Open Context window</a> to change the window size and what gets cut.</p>`);
     if (k === 'queue') return card('app', 'Queue', 'first in, first out, in front of the model', `<div data-detail="queue">${detail('queue')}</div>`);
     return k === 'prompt' ? `<div class="rowwide">${stage(k, 0)}</div>` : stage(k, 0);
   }).join('');
@@ -292,10 +292,10 @@ function renderGrid(){
     ? `<div class="seg mini" role="radiogroup" aria-label="Search type">${['keyword', 'dense', 'hybrid'].map(x => `<button type="button" role="radio" aria-checked="${x === m}" data-rag="${x}">${{keyword: 'Keyword', dense: 'Vector', hybrid: 'Hybrid'}[x]}</button>`).join('')}</div>`
     : r.tab ? (r.tab[0] ? `<a href="#/${r.tab[0]}">${r.tab[1]} →</a>` : `<span>${r.tab[1]}</span>`) : '';
   const row = r => `<div class="srow${openRows.has(r.n) ? ' open' : ''}" data-row="${r.n}"${r.phase === 'index' ? ' data-layer="indexing"' : ''}>
-      <button type="button" class="sg" data-rowtog="${r.n}" aria-expanded="${openRows.has(r.n)}"><b>${r.n} · ${r.name}</b><small>${r.sub}</small>${chevron}</button>
-      ${cell(r.cells[0], 'dense', r)}${cell(r.cells[1], 'shared', r)}${cell(r.cells[2], 'sparse', r)}<div class="stab">${tab(r)}</div></div>
+      <div class="gutc"><button type="button" class="sg" data-rowtog="${r.n}" aria-expanded="${openRows.has(r.n)}"><b>${r.n} · ${r.name}</b><small>${r.sub}</small>${chevron}</button><div class="stab">${tab(r)}</div></div>
+      ${cell(r.cells[0], 'dense', r)}${cell(r.cells[1], 'shared', r)}${cell(r.cells[2], 'sparse', r)}</div>
     ${openRows.has(r.n) ? rowOpenHTML(r) : ''}`;
-  g.innerHTML = `<div class="shead"><span></span><span class="dense">dense lane · meaning</span><span>shared</span><span class="sparse">sparse lane · exact words</span><span>sidebar tab</span></div>
+  g.innerHTML = `<div class="shead"><span></span><span class="dense">dense lane · meaning</span><span>shared</span><span class="sparse">sparse lane · exact words</span></div>
     <div class="phase"><button type="button" class="phead" data-fold aria-expanded="${!idxFolded}">Before any question · indexing${chevron}</button>
       <span class="idxbar"><button type="button" class="pbtn go" data-ingest="0">Index changes</button>
       <button type="button" class="pbtn" data-ingest="1">Rebuild all</button><span class="msg" id="idxmsg">${idxLine()}</span></span></div>
@@ -991,6 +991,7 @@ function drawCtx(){
     if (!tk || !li) continue;
     // Lines leave from the left edge of the answer text at the token's line, so they never cross the text.
     const A = rectOf(tk), T = rectOf($('toks')), B = rectOf(li);
+    if (B.x + B.w > T.x - 12) continue; // stacked (narrow screens): no room for a line between them
     const x1 = T.x - 6, y1 = A.y + A.h / 2, x2 = B.x + B.w, y2 = B.y + B.h / 2, m = (x1 + x2) / 2;
     const path = document.createElementNS(NS, 'path');
     path.setAttribute('d', `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`);
@@ -1043,7 +1044,7 @@ function edgeList(){
   return [...set.values()];
 }
 function layoutWires(){
-  wires.setAttribute('width', dia.offsetWidth); wires.setAttribute('height', dia.offsetHeight);
+  for (const w of [wires, $('wires2')]){ w.setAttribute('width', dia.offsetWidth); w.setAttribute('height', dia.offsetHeight); }
   $('edges').innerHTML = ''; $('glows').innerHTML = ''; edgeEls = {};
   const add = (id, d, cls, color) => {
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'edge ' + cls); $('edges').appendChild(p);
@@ -1558,7 +1559,11 @@ AA.ask = question => ask(question);
 
 renderAll();
 swSummary();
-route();
+// The tab scripts (views/*.js) load after this file: route once they have all registered.
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', route); else route();
+// One-column layouts: jump between the diagram and the chat.
+$('toChat').addEventListener('click', () => $('chat').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'}));
+$('toDia').addEventListener('click', () => dia.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'}));
 loadCollections();
 loadToolNames();
 renderUsers();

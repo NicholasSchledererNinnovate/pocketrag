@@ -24,7 +24,8 @@
 <div class="view" data-view="pipeline">
 <main>
 <div class="dia" id="dia" aria-label="System diagram: a request flows from the client through the API, retrieval and the language model, and the answer streams back.">
-  <svg class="wires" id="wires" aria-hidden="true"><g id="edges"></g><g id="glows"></g><g id="ctx"></g><g id="infra"></g></svg>
+  <svg class="wires" id="wires" aria-hidden="true"><g id="edges"></g><g id="glows"></g><g id="infra"></g></svg>
+  <svg class="wires over" id="wires2" aria-hidden="true"><g id="ctx"></g></svg>
   <div class="playbar" role="group" aria-label="Playback">
     <span>Playback</span>
     <div class="seg" role="radiogroup" aria-label="Speed">
@@ -42,8 +43,10 @@
   <div class="sgrid" id="sgrid"></div>
 </div>
 
-<aside class="chat" aria-label="Chat">
+<button type="button" class="tochat" id="toChat" aria-label="Go to the chat">Chat ↓</button>
+<aside class="chat" id="chat" aria-label="Chat">
   <div class="chat-head">
+    <button type="button" class="todia" id="toDia" aria-label="Back to the diagram">↑ Diagram</button>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tab-chat" aria-selected="true" aria-controls="pane-chat">Chat</button>
       <button class="tab" role="tab" id="tab-trace" aria-selected="false" aria-controls="pane-trace">Trace</button>
