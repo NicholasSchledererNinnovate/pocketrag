@@ -282,7 +282,13 @@ pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-spa
 .ibox .cnt{font:10px "IBM Plex Mono",monospace;color:var(--muted)}
 .hop{fill:none;stroke:var(--hair-2);stroke-width:1.3;stroke-dasharray:3 3}
 .hop.on{stroke:var(--ink);stroke-dasharray:none}
-.hoplbl{font:10px "IBM Plex Mono",monospace;fill:var(--muted)}
+.vmgrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:14px 48px}
+.vmgrid #inf-api{grid-row:span 2;align-self:center}
+.hoplist{grid-column:1 / -1;list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 24px;font-size:12px}
+.hoplist li{display:grid;grid-template-columns:22px 1fr;gap:6px;align-items:start}
+.hoplist i{margin-top:8px;border-top:1.3px dashed var(--hair-2);transition:border-color var(--dur-hover) var(--ease-out-soft)}
+.hoplist li.on i{border-top:1.6px solid var(--ink)}
+.hoplist b{font-weight:500}
 .edge.cross{stroke-dasharray:2 4}
 .infra-sum{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;font-size:12.5px;color:var(--muted)}
 
@@ -632,18 +638,20 @@ function infraHTML(){
         ${box('oll', 'ollama', 'Ollama', ['native macOS app · Metal GPU', `:${t.ollama.port || 11434} · ${esc((t.ollama.chat_model || 'qwen3').replace(/-q\d.*$/, ''))}`, esc((t.ollama.embedder || 'nomic-embed-text').replace(/^ollama:/, ''))])}
       </div>
       <div class="ibox vm" id="inf-vm"><b>Colima VM</b><small>a Linux virtual machine running Docker (no GPU access)</small>
-        <div class="irow">
+        <div class="vmgrid">
           ${box('api', 'api', 'api container', [`host ${esc(t.api.host || '…')}`, `FastAPI · Python ${esc(t.api.python || '3.12')}`, 'port 8000 published on 127.0.0.1'])}
           ${box('vol', 'volume', 'index volume', [esc(t.store.path || '/index/pocketrag.db'), `${t.store.chunks ?? '…'} chunks · SQLite`])}
           ${box('docs', 'docs', 'docs folder', [esc(t.docs.path || '/docs') + ' · read-only', 'bind-mounted from the runner'])}
-        </div></div></div></div>`;
+        </div></div></div></div>
+    <ul class="hoplist">${Object.entries(HOP_DEF).map(([id, [a, b, label, why]]) => `<li id="hl-${id}" class="${hopOn.get(id) ? 'on' : ''}"><i></i><span><b>${HOP_NAME[a]} → ${HOP_NAME[b]}</b> · ${label}<span class="hc mono">${hopCount[id] ? ` · ${hopCount[id]}×` : ''}</span><br><span class="muted">${why}</span></span></li>`).join('')}</ul>`;
 }
+const HOP_NAME = {browser: 'Your browser', ts: 'tailscale serve', api: 'api container', oll: 'Ollama', vol: 'index volume', docs: 'docs folder'};
 const HOP_DEF = {
-  'br-ts':  ['browser', 'ts', 'HTTP over Tailscale'],
-  'ts-api': ['ts', 'api', 'Docker port forward'],
-  'api-oll': ['api', 'oll', 'HTTP to host.docker.internal:11434'],
-  'api-vol': ['api', 'vol', 'SQLite file reads/writes'],
-  'docs-api': ['docs', 'api', 'file reads'],
+  'br-ts':   ['browser', 'ts', 'HTTP over Tailscale', 'Between two machines, encrypted. The only way in: port 8000 is closed to the local network.'],
+  'ts-api':  ['ts', 'api', 'Docker port forward', 'From the runner\'s loopback into the Linux VM and the container.'],
+  'api-oll': ['api', 'oll', 'HTTP to host.docker.internal:11434', 'Leaves the VM: Docker on a Mac can\'t use the GPU, so the models run natively. Each embedding and each answer crosses here.'],
+  'api-vol': ['api', 'vol', 'SQLite file reads and writes', 'Same process, different storage: the index lives on a volume so it survives the container being rebuilt.'],
+  'docs-api': ['docs', 'api', 'read-only file reads', 'The documents stay on the runner; the container can read them but not change them.'],
 };
 const hopCount = {}, hopOn = new Map();
 function drawInfra(){
@@ -660,10 +668,8 @@ function drawInfra(){
     const horiz = Math.abs(x2 - x1) > Math.abs(y2 - y1), m = horiz ? (x1 + x2) / 2 : (y1 + y2) / 2;
     const d = horiz ? `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}` : `M${x1},${y1} C${x1},${m} ${x2},${m} ${x2},${y2}`;
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'hop' + (hopOn.get(id) ? ' on' : '')); p.id = 'hop-' + id; g.appendChild(p);
-    const t = document.createElementNS(NS, 'text'); t.setAttribute('class', 'hoplbl');
-    t.setAttribute('x', (x1 + x2) / 2 + (horiz ? 0 : 6)); t.setAttribute('y', (y1 + y2) / 2 + (horiz ? -6 : 3));
-    t.setAttribute('text-anchor', horiz ? 'middle' : 'start');
-    t.textContent = label + (hopCount[id] ? ` · ${hopCount[id]}×` : ''); g.appendChild(t);
+    const li = $('hl-' + id);
+    if (li){ li.classList.toggle('on', !!hopOn.get(id)); const c = li.querySelector('.hc'); if (c) c.textContent = hopCount[id] ? ` · ${hopCount[id]}×` : ''; }
   }
 }
 function lightInfra(ev){
