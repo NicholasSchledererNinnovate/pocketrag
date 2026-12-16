@@ -1128,7 +1128,8 @@ function detail(id){
   case 'ctx': {
     if (!gen.passages.length) return wait(d.prompt ? 'Waiting for the model…' : 'Waiting for retrieval.');
     return `<p class="muted">~${d.prompt?.approx_tokens ?? '…'} tokens: a fixed instruction, these passages, then the question.</p>
-      <ol class="ctxlist">${gen.passages.map(ctxItem).join('')}</ol>
+      <div class="ctxsort" role="group" aria-label="Order of the sources">${ctxSortHTML()}</div>
+      <ol class="ctxlist">${ctxListHTML()}</ol>
       <p class="muted">The bar compares how close in meaning the sentence just written is to each passage (longest = closest).</p>`;
   }
   case 'generate': {
@@ -1208,12 +1209,50 @@ function onIndexEvent(ev){
   idxRefresh();
 }
 
-function ctxItem(p){
+// Sources can be listed by how much the answer used them, or in retrieval order, either way round.
+let ctxOrder = localStorage.getItem('aa.ctxorder') || 'use', ctxRev = localStorage.getItem('aa.ctxrev') === '1';
+const useScore = p => 3 * p.cites + 2 * p.copied + (p.meant || 0);
+function ctxRanked(){
+  const r = [...gen.passages].sort((a, b) => ctxOrder === 'use' ? useScore(b) - useScore(a) || a.n - b.n : a.n - b.n);
+  return ctxRev ? r.reverse() : r;
+}
+const ctxListHTML = () => ctxRanked().map((p, k) => ctxItem(p, k)).join('');
+const ctxSortHTML = () => `<div class="seg mini">${[['use', 'Most used'], ['retrieval', 'Retrieval rank']].map(([k, l]) =>
+  `<button type="button" aria-pressed="${ctxOrder === k}" data-ctxorder="${k}">${l}</button>`).join('')}</div>
+  <button type="button" class="pbtn rev" data-ctxrev title="Reverse the order">${ctxRev ? 'Least first ↑' : 'Most first ↓'}</button>`;
+function ctxResort(){
+  const list = document.querySelector('.ctxlist'); if (list) list.innerHTML = ctxListHTML();
+  const so = document.querySelector('.ctxsort'); if (so) so.innerHTML = ctxSortHTML();
+  drawCtx();
+}
+document.addEventListener('click', e => {
+  const o = e.target.closest?.('[data-ctxorder]'), r = e.target.closest?.('[data-ctxrev]');
+  if (o){ ctxOrder = o.dataset.ctxorder; localStorage.setItem('aa.ctxorder', ctxOrder); ctxResort(); }
+  if (r){ ctxRev = !ctxRev; localStorage.setItem('aa.ctxrev', ctxRev ? '1' : '0'); ctxResort(); }
+});
+// Hovering a source lights up the words of the answer that came from it.
+function lightSource(n){
+  document.querySelectorAll('.tk.hs, .tk.hm').forEach(e => e.classList.remove('hs', 'hm'));
+  document.querySelector('.toks')?.classList.toggle('dim', n != null);
+  if (n == null) return;
+  for (const l of gen.links) if (l.n === n)
+    for (let i = l.from; i <= l.to; i++) document.querySelector(`.tk[data-i="${i}"]`)?.classList.add(l.kind === 'meaning' ? 'hm' : 'hs');
+}
+document.addEventListener('mouseover', e => {
+  const li = e.target.closest?.('.ctxlist li[data-pn]');
+  if (li) lightSource(+li.dataset.pn);
+});
+document.addEventListener('mouseout', e => {
+  const li = e.target.closest?.('.ctxlist li[data-pn]');
+  if (li && !li.contains(e.relatedTarget)) lightSource(null);
+});
+function ctxItem(p, k = 0){
   const hot = gen.sel != null && linksFor(gen.sel).some(l => l.n === p.n);
   const sims = gen.passages.map(x => x.sim).filter(x => x != null);
   const lo = Math.min(...sims), hi = Math.max(...sims);
   const w = p.sim == null ? 0 : hi > lo ? 0.15 + 0.85 * (p.sim - lo) / (hi - lo) : 1;
-  return `<li class="${hot ? 'hot' : ''} pp${((p.n - 1) % 8) + 1}" data-pn="${p.n}"><div class="h"><b>[${p.n}]</b><span title="${esc(p.section)}">${esc(p.section || p.source)}</span></div>
+  const used = useScore(p);
+  return `<li class="${hot ? 'hot' : ''}${ctxOrder === 'use' && !used ? ' unused' : ''} pp${((p.n - 1) % 8) + 1}" data-pn="${p.n}"><div class="h"><i class="rk">${k + 1}</i><b>[${p.n}]</b><span title="${esc(p.section)}">${esc(p.section || p.source)}</span></div>
     <div class="m">${esc(p.source)}${p.cites ? ` · cited ${p.cites}×` : ''}${p.copied ? ` · ${p.copied} copied` : ''}${p.sim != null ? ` · ${p.sim.toFixed(2)}` : ''}</div>
     <div class="bar"><i style="transform:scaleX(${w})"></i></div></li>`;
 }
@@ -1258,8 +1297,9 @@ function onLink(l){
   const p = gen.passages.find(x => x.n === l.n);
   if (p && l.kind === 'cite') p.cites++;
   if (p && l.kind === 'copy') p.copied++;
+  if (p && l.kind === 'meaning') p.meant = (p.meant || 0) + 1;
   if (l.kind === 'meaning') l.sims.forEach((v, j) => { if (gen.passages[j]) gen.passages[j].sim = v; });
-  const list = document.querySelector('.ctxlist'); if (list) list.innerHTML = gen.passages.map(ctxItem).join('');
+  const list = document.querySelector('.ctxlist'); if (list && !list.matches(':hover')) list.innerHTML = ctxListHTML();
   drawCtx();
 }
 function selectTok(i, pin){
@@ -1269,7 +1309,7 @@ function selectTok(i, pin){
   document.querySelectorAll('.tk.on').forEach(e => e.classList.remove('on'));
   document.querySelector(`.tk[data-i="${i}"]`)?.classList.add('on');
   const info = $('tokinfo'); if (info) info.innerHTML = tokInfo();
-  const list = document.querySelector('.ctxlist'); if (list) list.innerHTML = gen.passages.map(ctxItem).join('');
+  const list = document.querySelector('.ctxlist'); if (list) list.innerHTML = ctxListHTML();
   drawCtx();
 }
 document.addEventListener('mouseover', e => { const t = e.target.closest?.('.tk'); if (t) selectTok(+t.dataset.i, false); });

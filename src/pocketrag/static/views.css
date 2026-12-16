@@ -322,3 +322,13 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .sdetail .genview{grid-template-columns:minmax(190px,22%) minmax(0,1fr);column-gap:28px}
 .sdetail .genview .ctxpanel{padding-left:14px;padding-right:12px}
 .sdetail .genview>.node{width:auto;max-width:none;min-width:0}
+/* sources panel: ranking and hover-to-highlight */
+.ctxsort{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.ctxsort .pbtn.rev{font-size:11px;padding:3px 8px}
+.ctxlist .h .rk{font:normal 10px "IBM Plex Mono",monospace;color:var(--muted);min-width:12px}
+.ctxlist li{cursor:default}
+.ctxlist li:hover{background:var(--t,var(--hair))}
+.ctxlist li.unused{filter:opacity(.55)}
+.toks.dim .tk{color:color-mix(in srgb,var(--ink) 45%,transparent)}
+.toks .tk.hm{color:var(--ink);background:color-mix(in srgb,var(--mdl) 16%,transparent)}
+.toks .tk.hs{color:var(--ink);background:color-mix(in srgb,var(--idx) 30%,transparent)}
