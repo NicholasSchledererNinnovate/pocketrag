@@ -344,8 +344,8 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .attntext .k-answer{color:var(--ink);font-family:inherit}
 .attntext .at{cursor:default}
 /* answer words are the only hover targets: underlined, pointer, a ring on hover */
-.attntext .at.hov{cursor:pointer;text-decoration:underline dotted color-mix(in srgb,var(--ink) 55%,transparent);text-decoration-thickness:1.5px;text-underline-offset:4px}
-.attntext .at.hov:hover{box-shadow:0 0 0 1.5px var(--ink)}
+.attntext .at.hvt{cursor:pointer;text-decoration:underline dotted color-mix(in srgb,var(--ink) 55%,transparent);text-decoration-thickness:1.5px;text-underline-offset:4px}
+.attntext .at.hvt:hover{box-shadow:0 0 0 1.5px var(--ink)}
 .attndiv{display:block;font:500 10.5px/1 "Instrument Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:6px 0;margin:2px 0 6px;border-bottom:1px solid var(--hair);color:var(--muted)}
 .attndiv.hv{margin-top:14px;color:var(--ink);border-bottom:1.5px dotted color-mix(in srgb,var(--ink) 55%,transparent)}
 .attnhint{display:inline-flex;gap:6px;align-items:baseline;font-size:12px;color:var(--muted);margin-left:auto}

@@ -936,7 +936,7 @@ function attnBuild(a){
       <span class="attnhint"><span class="hv">word</span> responds to hover <span class="ro">word</span> colour only</span></div>
     <div class="attngrid"><div class="attnshare"></div>
       <div class="attntext"><div class="attndiv ro">Prompt the model read · colour only</div>${a.tokens.map((t, i) =>
-        `${i === a.first ? '<div class="attndiv hv">Answer · hover any underlined word</div>' : ''}<span class="at k-${t.k} ${attnPartCls(t.k === 'passage' ? 'passage:' + t.n : t.k)}${i >= a.first ? ' hov' : ''}" data-ti="${i}">${esc(t.t)}</span>`).join('')}</div></div>
+        `${i === a.first ? '<div class="attndiv hv">Answer · hover any underlined word</div>' : ''}<span class="at k-${t.k} ${attnPartCls(t.k === 'passage' ? 'passage:' + t.n : t.k)}${i >= a.first ? ' hvt' : ''}" data-ti="${i}">${esc(t.t)}</span>`).join('')}</div></div>
     <p class="muted">Each answer word is written by looking back at every earlier word; the colour shows how much this word looked at each one. The very first token always soaks up a large share (an “attention sink”), so it is left out and the rest add up to 100%.</p>`;
   a.text = el.querySelector('.attntext'); a.who = el.querySelector('.attnwho'); a.shareEl = el.querySelector('.attnshare');
   a.spans = a.text.querySelectorAll('.at'); a.painted = new Int16Array(a.spans.length).fill(-1); a.qEl = null;
