@@ -397,6 +397,10 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
   .sdetail{grid-template-columns:minmax(0,1fr);padding:6px 0 18px}
   .sdetail .genview{grid-template-columns:minmax(0,1fr)}
   .sdetail .genview .ans{grid-column:1}
+  .sdetail[data-row-detail="5"]{grid-template-columns:minmax(0,1fr)}
+  .fusetbl th,.fusetbl td{white-space:normal}
+  .fusetbl .ln span{display:block;margin:0}
+  .fusetbl th:nth-child(2),.fusetbl td:nth-child(2),.fbar{display:none}
 }/* cards sit above the wires, so a wire never runs across a card's text */
 .sgrid .node.g{z-index:2}
 .chatbar{flex-wrap:wrap;row-gap:6px}.chatbar button,.chatbar #ctxmini{white-space:nowrap}
