@@ -1387,7 +1387,7 @@ function lineage(rid, n){
       <li>Fusion scored it <span class="math">${parts.join(' + ')} = ${f.score.toFixed(4)}</span>, placing it <b>#${n}</b> of ${d.fusion.k}.</li>
       <li>Put in the prompt as passage <b>[${n}]</b>, and the model cited it.</li>
     </ol>
-    <div class="snip">${esc((src?.text || f.snippet || '').slice(0, 320))}…</div></div>`;
+    <div class="snip">${(AA.mdLite || esc)((src?.text || f.snippet || '').slice(0, 320))}…</div></div>`;
 }
 function traceCitation(rid, n){
   showRequest(rid);

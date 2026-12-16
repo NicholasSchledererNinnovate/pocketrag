@@ -399,3 +399,4 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
   .sdetail .genview .ans{grid-column:1}
 }/* cards sit above the wires, so a wire never runs across a card's text */
 .sgrid .node.g{z-index:2}
+.chatbar{flex-wrap:wrap;row-gap:6px}.chatbar button,.chatbar #ctxmini{white-space:nowrap}
