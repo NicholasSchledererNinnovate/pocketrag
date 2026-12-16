@@ -584,7 +584,7 @@ function renderRag(){
       <form class="cmpform" id="cmpForm"><input id="cmpQ" placeholder="Type a question" value="${esc(cmp?.query || '')}">
         <button type="submit" class="pbtn go" ${cmpBusy ? 'disabled' : ''}>${cmpBusy ? 'Searching…' : 'Compare'}</button></form>
       <div class="cmptry">${['keyword', 'dense'].map(x => `<button type="button" class="pbtn" data-cmpq="${esc(RAG[x].tryq)}">Try: ${esc(RAG[x].tryq.length > 48 ? RAG[x].tryq.slice(0, 46) + '…' : RAG[x].tryq)}</button>`).join('')}</div>
-      ${cmp ? cmpHTML(cmp) : ''}
+      ${cmp?.keyword ? cmpHTML(cmp) : ''}
       <p class="note">Other kinds of RAG change what happens around this step, not the search itself: rewriting the question first (HyDE, multi-query), re-ranking with a second model, graph RAG over linked entities, or agentic RAG, where the model decides when to search (see Tools (MCP)).</p></div>`;
   sec.querySelector('#cmpForm').onsubmit = e => { e.preventDefault(); runCompare($('cmpQ').value.trim()); };
 }
