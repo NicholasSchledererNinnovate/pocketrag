@@ -325,12 +325,12 @@ pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-spa
 .fpwrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}
 .fptext{margin:0;max-height:520px;overflow:auto;white-space:pre-wrap;font:11.5px/1.65 "IBM Plex Mono",monospace;background:var(--paper);
   border:1px solid var(--hair);border-radius:10px;padding:12px 14px}
-.seg{border-radius:4px;padding:1px 0;background:color-mix(in srgb,var(--pc) 13%,transparent);box-shadow:inset 3px 0 0 var(--pc);
+.seg{display:block;border-radius:6px;padding:6px 10px;margin:0 0 6px;background:color-mix(in srgb,var(--pc) 13%,transparent);box-shadow:inset 3px 0 0 var(--pc);
   transition:background var(--dur-tint) var(--ease-out-soft)}
-.seg.pglue{background:none;box-shadow:none;color:var(--muted)}
+.seg.pglue{background:none;box-shadow:none;color:var(--muted);padding:0 10px;margin:0 0 4px;font-size:10.5px}
 .seg:hover,.seg.hov{background:color-mix(in srgb,var(--pc) 30%,transparent)}
 .seg.sel{background:color-mix(in srgb,var(--pc) 34%,transparent);outline:1.5px solid var(--pc)}
-.seg .role{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--pc);font-weight:500}
+.seg .role{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--pc);font-weight:500}
 .fpside{position:sticky;top:12px;display:grid;gap:12px}
 .fplegend{display:grid;gap:5px;font-size:12px;margin:0;padding:0;list-style:none}
 .fplegend li{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;padding:3px 6px;border-radius:6px;cursor:default;
@@ -786,10 +786,10 @@ function finalPrompt(){
   segs.forEach(sg => { const k = segCls(sg); const e = parts.get(k) || {cls: k, sg, chars: 0}; e.chars += sg.text.length; parts.set(k, e); });
   const label = e => e.sg.kind === 'sys' ? 'Instructions (system prompt)' : e.sg.kind === 'q' ? 'Your question' : e.sg.kind === 'glue' ? 'Glue text (labels)' : `[${e.sg.n}] ${e.sg.section || e.sg.source}`;
   const selN = selected?.rid === currentRid ? selected.n : null;
-  const text = segs.map((sg, i) => `<span class="seg ${segCls(sg)}${sg.kind === 'p' && sg.n === selN ? ' sel' : ''}" data-seg="${i}"${sg.n ? ` data-pn="${sg.n}"` : ''}>${sg.role ? `<span class="role">${esc(sg.role)}</span>\n` : ''}${esc(sg.text)}</span>`).join('');
+  const text = segs.map((sg, i) => `<span class="seg ${segCls(sg)}${sg.kind === 'p' && sg.n === selN ? ' sel' : ''}" data-seg="${i}"${sg.n ? ` data-pn="${sg.n}"` : ''}>${sg.role && sg.kind !== 'glue' ? `<span class="role">${esc(sg.role)}</span>` : ''}${sg.kind === 'glue' && sg.role ? `<span class="role">${esc(sg.role)}</span>` : ''}${esc(sg.text.replace(/^\n+|\n+$/g, ''))}</span>`).join('');
   fpSegs = segs;
   return `<p class="muted">The model never sees the searches, the scores or the documents: only this text, ~${p.approx_tokens} tokens (${p.chars.toLocaleString()} characters). Hover any part to see where it came from.</p>
-    <div class="fpwrap"><pre class="fptext">${text}</pre>
+    <div class="fpwrap"><div class="fptext">${text}</div>
       <div class="fpside">
         <div><h4>Make-up</h4><div class="fpbar">${[...parts.values()].map(e => `<i class="${e.cls}" style="flex:${e.chars}" title="${esc(label(e))}"></i>`).join('')}</div></div>
         <ul class="fplegend">${[...parts.values()].map(e => `<li class="${e.cls}" data-legend="${e.cls}"${e.sg.n ? ` data-pn="${e.sg.n}"` : ''}><i></i><span>${esc(label(e))}</span><span>${Math.round(e.chars / total * 100)}%</span></li>`).join('')}</ul>
