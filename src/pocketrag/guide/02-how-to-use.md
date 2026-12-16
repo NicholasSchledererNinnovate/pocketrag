@@ -37,6 +37,8 @@ calculator, clock or planner.
 - **Pipeline**: follow one question through every step.
 - **Knowledge base**: your collections of documents. Create one, upload Markdown, text or PDF
   files, index them, and look at the chunks each file was split into.
+- **Search types**: keyword, vector and hybrid search side by side. Choose which one the chat
+  uses, read what each stores and misses, and compare all three on one question.
 - **Tools (MCP)**: the tools the model can call, a simulator that runs the tool loop step by
   step through a real MCP server, your own custom tools, and your reminders and calendar.
 - **Context window**: what fills the model's prompt, measured in tokens, and what gets cut

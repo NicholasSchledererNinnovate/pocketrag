@@ -19,7 +19,7 @@ from typing import Any
 
 from .attribution import Attributor, parse_passages
 from .retrieval import Mode, Retriever, reciprocal_rank_fusion
-from .store import Hit, fts_query
+from .store import Hit, fts_query, porter_stems
 
 SHOW = 5  # hits shown per list in the live view
 SNIPPET = 220  # characters of each passage sent to the live view
@@ -131,7 +131,9 @@ class StoreProxy(_Proxy):
             return hits
 
     def keyword_search(self, query: str, k: int):
-        with _Step(self._bus, "keyword", query=fts_query(query)) as extra:
+        with _Step(
+            self._bus, "keyword", query=fts_query(query), text=query, stems=porter_stems(query)
+        ) as extra:
             hits = self._inner.keyword_search(query, k)
             extra.update(candidates=len(hits), top=brief(hits))
             return hits

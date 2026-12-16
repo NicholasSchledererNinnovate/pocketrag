@@ -40,8 +40,8 @@
         <div class="stats" id="mStats" style="margin:14px 0 4px"></div>
         <div class="seq"><div class="lanes">
           <div>You<small>browser</small></div><div>Host<small>pocketrag API container</small></div>
-          <div>Model<small>Ollama · runner GPU</small></div><div>MCP server<small>child process · stdio</small></div></div>
-          <div class="seqbody" id="mSeq"><p class="note" style="text-align:center;padding:30px 0">Run a question to see every message between the four parties. Click a message to see its exact JSON.</p></div>
+          <div>Model<small>Ollama · GPU</small></div><div>MCP server<small>child process · stdio</small></div></div>
+          <div class="seqbody empty" id="mSeq"><p class="note" style="text-align:center;padding:30px 0">Run a question to see every message between the four parties. Click a message to see its exact JSON.</p></div>
         </div>
       </div>
     </div>`;
@@ -113,6 +113,7 @@
   }
   function render(){
     $('mSeq').innerHTML = events.map(rowHTML).join('') + pendingHTML();
+    $('mSeq').classList.toggle('empty', !events.length);
     const req = events.filter(e => e.kind === 'model-request').length, calls = events.filter(e => e.kind === 'rpc' && e.title.startsWith('tools/call')).length;
     const toks = events.filter(e => e.usage).map(e => e.usage.prompt_tokens);
     const off = tools.filter(t => !offered.has(t.name)).length;

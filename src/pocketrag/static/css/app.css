@@ -373,6 +373,39 @@ main .detail a:focus-visible,.vw p a:focus-visible{outline:2px solid var(--app);
 .todia{font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid var(--hair);border-radius:8px;padding:3px 8px;cursor:pointer}
 .tochat:focus-visible,.todia:focus-visible{outline:2px solid var(--app);outline-offset:2px}
 
+/* row 5: the two lanes' panels and the hybrid panel */
+.terms span.stop{color:var(--muted);border-style:dashed;background:none}
+.terms span small{color:var(--idx-ink)}
+.how code.stop{color:var(--muted);border-style:dashed}
+.offline{margin:2px 0 8px;font-size:12px;color:var(--muted)}
+.node.stage.off .detail{filter:opacity(.5);transition:filter var(--dur-hover) var(--ease-out-soft)}
+.fusepanel{--dn:#257de0;--sp:#e0a100}
+table.fusetbl{width:100%;border-collapse:collapse;font-size:12px}
+.fusetbl th{font:500 10px "Instrument Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 0 5px 8px;white-space:nowrap}
+.fusetbl th:nth-child(-n+2),.fusetbl td:nth-child(-n+2){text-align:left}
+.fusetbl td{padding:5px 0 5px 8px;border-top:1px solid var(--hair);text-align:right;font:11px "IBM Plex Mono",monospace;color:var(--ink);vertical-align:middle;white-space:nowrap}
+.fusetbl td:first-child,.fusetbl th:first-child{padding-left:0;color:var(--muted)}
+.fusetbl td:nth-child(2){font:12px/1.35 "Instrument Sans",sans-serif;max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
+.fusetbl .ln span{color:var(--muted);margin-left:4px}
+.fusetbl th.dn,.fusetbl td.dn{box-shadow:inset 2px 0 0 var(--dn)}
+.fusetbl th.sp,.fusetbl td.sp{box-shadow:inset 2px 0 0 var(--sp)}
+.fusetbl .sum{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+.fbar{display:inline-flex;width:64px;height:6px;border-radius:3px;overflow:hidden;background:var(--hair)}
+.fbar i{display:block}.fbar i.dn{background:var(--dn)}.fbar i.sp{background:var(--sp)}
+@media (max-width:600px){.fusetbl th:nth-child(2),.fusetbl td:nth-child(2){display:none}.fbar{display:none}}
+
+/* the Search types tab */
+[data-view="rag"] .ragsec{max-width:1100px}
+[data-view="rag"] .ragsec h2{margin-bottom:12px}
+
+/* tools tab: no lifelines until there is something to draw */
+.seqbody.empty{background:none}
+
+/* a [n] that points at no passage the model saw: plain, not a link */
+.cite.dead{background:var(--paper);color:var(--muted);cursor:default;box-shadow:inset 0 0 0 1px var(--hair)}
+/* Markdown admonition headers in chunk text */
+.adm{display:block;color:var(--idx-ink);font-weight:500}
+
 /* ---- responsive (last, so these win over the base rules in both stylesheets) -------- */
 /* 861-1200: the sidebar becomes an icon rail, so the diagram and the chat keep two columns */
 @media (min-width:861px) and (max-width:1200px){
@@ -405,6 +438,9 @@ main .detail a:focus-visible,.vw p a:focus-visible{outline:2px solid var(--app);
   .view[data-view="pipeline"] .dia{padding-left:4px}
 }
 @media (max-width:600px){
+  .chat-head{flex-wrap:wrap}
+  .corpus select{max-width:100%}
+  .ragsec .seg{flex-wrap:wrap}
   .playbar{gap:8px}
   .playbar .loctog,.playbar .swsum{flex-basis:100%}
   .vw{padding:20px 14px 40px}

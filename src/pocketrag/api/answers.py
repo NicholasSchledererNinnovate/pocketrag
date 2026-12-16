@@ -79,6 +79,8 @@ def router(st: AppState) -> APIRouter:
         hits = fit.hits
         sources = [source(i, h) for i, h in enumerate(hits, 1)]
         messages = build_messages(req.question, hits, sw.instructions, sw.context, fit.history)
+        # Passages the model really saw: a citation can only point at one of these.
+        sent = len(hits) if sw.context else 0
 
         def generate() -> Iterator[str]:
             if not sw.generate:
@@ -131,7 +133,7 @@ def router(st: AppState) -> APIRouter:
                 except (httpx.HTTPError, QueueFull) as exc:
                     yield _sse("error", str(exc))
                     return
-                yield _sse("done", {"citations": cited_indices(text, len(hits))})
+                yield _sse("done", {"citations": cited_indices(text, sent), "sent": sent})
 
             return StreamingResponse(events(), media_type="text/event-stream")
 
@@ -141,7 +143,12 @@ def router(st: AppState) -> APIRouter:
             raise HTTPException(429, str(exc)) from exc
         except httpx.HTTPError as exc:
             raise HTTPException(503, f"LLM backend unavailable: {exc}") from exc
-        return {"answer": text, "citations": cited_indices(text, len(hits)), "sources": sources}
+        return {
+            "answer": text,
+            "citations": cited_indices(text, sent),
+            "sent": sent,
+            "sources": sources,
+        }
 
     @r.post("/trace")
     def trace_endpoint(req: TraceRequest):

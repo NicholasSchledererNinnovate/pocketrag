@@ -31,6 +31,13 @@ def test_ask_json(retriever):
     assert body["sources"][0]["source"] == "rockets.md"
 
 
+def test_no_citation_without_passages(retriever):
+    """With the passages switched off, nothing was sent, so no [n] counts as a citation."""
+    off = {"context": False}
+    body = client(retriever).post("/ask", json={"question": "rocket", "switches": off}).json()
+    assert body["sources"] and body["sent"] == 0 and body["citations"] == []
+
+
 def test_ask_stream_sse(retriever):
     r = client(retriever).post(
         "/ask", json={"question": "What does a rocket burn?", "stream": True}

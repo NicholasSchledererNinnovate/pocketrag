@@ -4,6 +4,15 @@
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const size = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
   let sel = null, detail = null, file = null, chunks = null, live = null, hits = null, msg = '';
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  // Chunk text is Markdown: show bold, code and admonition headers as such, not as raw markup.
+  const mdLite = t => esc(t)
+    .replace(/^\/{3}\s*(\w+)\s*\|?\s*(.*)$/gm, (_, k, title) => `<b class="adm">${k[0].toUpperCase() + k.slice(1)}${title ? ': ' + title : ''}</b>`)
+    .replace(/^\/{3}\s*$/gm, '')
+    .replace(/^!!!\s*(\w+)\s*(?:&quot;(.*?)&quot;)?\s*$/gm, (_, k, title) => `<b class="adm">${k[0].toUpperCase() + k.slice(1)}${title ? ': ' + title : ''}</b>`)
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  AA.mdLite = mdLite;
   const STEPS = [['extract', 'read'], ['chunk', 'chunk'], ['embed_docs', 'embed'], ['store', 'store']];
 
   root.innerHTML = `
@@ -33,7 +42,7 @@
   function renderList(){
     $('kbList').innerHTML = AA.collections.map((c, i) => `<li class="rise" style="--i:${i}"><button type="button" data-col="${esc(c.slug)}" aria-pressed="${c.slug === sel}">
       <span class="nm">${esc(c.name)}${c.slug === AA.collection ? '<span class="chip on">chat uses this</span>' : ''}</span>
-      <span class="mt">${c.files} files · ${c.chunks} chunks${c.builtin ? ' · read-only' : ''}</span></button></li>`).join('');
+      <span class="mt">${plural(c.files, 'file')} · ${plural(c.chunks, 'chunk')}${c.builtin ? ' · read-only' : ''}</span></button></li>`).join('');
   }
 
   async function open(slug){
@@ -45,9 +54,9 @@
 
   function steps(f){
     const st = live?.files?.[f.name];
-    if (!st) return f.indexed ? '<span class="chip on">indexed</span>' : '<span class="chip warn">not indexed</span>';
+    if (!st || st.done) return f.indexed || st?.done ? '<span class="chip on">indexed</span>' : '<span class="chip warn">not indexed</span>';
     const i = STEPS.findIndex(s => s[0] === st.at);
-    return `<span class="steps">${STEPS.map((s, j) => `<i class="${st.done || j < i ? 'done' : j === i ? 'now' : ''}">${s[1]}</i>`).join('')}</span>`;
+    return `<span class="kbsteps">${STEPS.map((s, j) => `<i class="${st.done || j < i ? 'done' : j === i ? 'now' : ''}">${s[1]}</i>`).join('')}</span>`;
   }
 
   function renderDetail(){
@@ -57,7 +66,7 @@
     el.innerHTML = `
       <div class="card">
         <div class="row-f" style="justify-content:space-between">
-          <div><h3>${esc(d.name)}</h3><span class="note mono">${esc(d.slug)} · ${d.files} files · ${size(d.bytes)} · ${d.chunks} chunks</span></div>
+          <div><h3>${esc(d.name)}</h3><span class="note mono">${esc(d.slug)} · ${plural(d.files, 'file')} · ${size(d.bytes)} · ${plural(d.chunks, 'chunk')}</span></div>
           <div class="row-f">
             <button class="btn ${d.slug === AA.collection ? '' : 'primary'}" type="button" id="kbUse" ${d.slug === AA.collection ? 'disabled' : ''}>${d.slug === AA.collection ? 'The chat uses this' : 'Use in the chat'}</button>
             <button class="btn" type="button" id="kbReindex">Rebuild index</button>
@@ -72,10 +81,10 @@
       <div class="cols" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);margin-top:18px">
         <div>
           <h2>Files</h2>
-          ${d.items.length ? `<table class="t"><thead><tr><th>File</th><th class="num">Size</th><th class="num">Chunks</th><th>Index</th>${ro ? '' : '<th></th>'}</tr></thead><tbody>
+          ${d.items.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th>File</th><th class="num">Size</th><th class="num">Chunks</th><th>Index</th>${ro ? '' : '<th></th>'}</tr></thead><tbody>
             ${d.items.map(f => `<tr data-pick="${esc(f.name)}" class="${f.name === file ? 'sel' : ''}"><td class="mono">${esc(f.name)}</td><td class="num">${size(f.bytes)}</td>
               <td class="num">${f.chunks}</td><td>${steps(f)}</td>${ro ? '' : `<td><button class="btn danger" type="button" data-rm="${esc(f.name)}" aria-label="Delete ${esc(f.name)}">Delete</button></td>`}</tr>`).join('')}
-          </tbody></table><p class="note">Click a file to see the chunks it was split into.</p>` : '<p class="note">No files yet.</p>'}
+          </tbody></table></div><p class="note">Click a file to see the chunks it was split into.</p>` : '<p class="note">No files yet.</p>'}
         </div>
         <div>
           <h2>${file ? 'Chunks of ' + esc(file) : 'Test a search'}</h2>
@@ -87,10 +96,10 @@
 
   function chunkHTML(){
     if (!chunks) return '<p class="note">Loading…</p>';
-    return `<p class="note">${chunks.length} chunks. Each one is embedded separately; a search returns chunks, never whole files.
+    return `<p class="note">${plural(chunks.length, 'chunk')}. Each one is embedded separately; a search returns chunks, never whole files.
       <button class="btn" type="button" id="kbBack">Back to search</button></p>
       <div class="chunks">${chunks.map((c, i) => `<article class="rise" style="--i:${i}"><header><b>${esc(c.heading || '(no heading)')}</b><span>#${c.ordinal} · ${c.words} words</span></header>
-        <pre>${esc(c.text)}</pre></article>`).join('')}</div>`;
+        <pre>${mdLite(c.text)}</pre></article>`).join('')}</div>`;
   }
   function searchHTML(){
     return `<form class="row-f" id="kbSearch"><input type="text" id="kbQ" placeholder="Search this collection" style="flex:1"><button class="btn" type="submit">Search</button></form>
@@ -110,7 +119,7 @@
     $('kbUse')?.addEventListener('click', () => { AA.useCollection(sel); renderList(); renderDetail(); });
     $('kbReindex')?.addEventListener('click', () => reindex(true));
     $('kbDel')?.addEventListener('click', async () => {
-      if (!confirm(`Delete the collection "${detail.name}" and its ${detail.files} files? This can't be undone.`)) return;
+      if (!confirm(`Delete the collection "${detail.name}" and its ${plural(detail.files, 'file')}? This can't be undone.`)) return;
       try { await api(`/kb/${sel}`, {method: 'DELETE'}); if (AA.collection === sel) AA.useCollection('fastapi-docs'); await AA.loadCollections(); open('fastapi-docs'); }
       catch (e){ setMsg(e.message); }
     });

@@ -86,6 +86,12 @@ The Pick the words step prepares the question for keyword search. The question i
 and split into words, and each word becomes a term in an OR query, such as "cookie" OR "read".
 No model is involved, so it takes microseconds. Code: store.py, fts_query().
 
+Open row 5 to see both lanes side by side: the vector panel shows the question's numbers, the
+keyword panel the words and the query sent to the index, and the hybrid panel how the two ranked
+lists are fused. Common words such as "how" or "the" are dimmed: they are still searched, but
+BM25 gives them little weight. To compare keyword, vector and hybrid search on one question,
+follow "Compare search types" to the Search types tab.
+
 ## Vector search step (row 6, Search)
 
 Vector search finds the passages whose numbers point the same way as the question's, measured by

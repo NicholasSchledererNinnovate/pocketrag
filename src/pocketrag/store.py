@@ -60,6 +60,28 @@ def fts_query(text: str) -> str:
     return " OR ".join(f'"{t}"' for t in sorted(terms))
 
 
+def porter_stems(text: str) -> dict[str, str]:
+    """Each word of `text` (as fts_query splits it) and the term(s) FTS5's porter tokenizer stores.
+
+    Only for showing the stems in the lab; keyword search itself is unchanged.
+    """
+    words = sorted({w for w in re.findall(r"[A-Za-z0-9_]+", text.lower()) if len(w) > 1})
+    if not words:
+        return {}
+    db = sqlite3.connect(":memory:")
+    try:
+        db.execute("CREATE VIRTUAL TABLE t USING fts5(x, tokenize='porter unicode61')")
+        db.execute("CREATE VIRTUAL TABLE v USING fts5vocab(t, 'instance')")
+        db.executemany("INSERT INTO t(rowid, x) VALUES (?, ?)", list(enumerate(words, 1)))
+        rows = db.execute("SELECT doc, term FROM v ORDER BY doc, offset").fetchall()
+    finally:
+        db.close()
+    stems: dict[int, list[str]] = {}
+    for doc, term in rows:
+        stems.setdefault(doc, []).append(term)
+    return {w: " ".join(stems.get(i, [w])) for i, w in enumerate(words, 1)}
+
+
 class VectorStore:
     def __init__(self, path: Path | str) -> None:
         self.path = str(path)

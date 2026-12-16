@@ -4,13 +4,14 @@
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const sec = ms => ms == null ? '–' : (ms / 1000).toFixed(1) + ' s';
   // phases, categorical slots in fixed order (validated palette)
+  const ARRIVAL = {burst: 'All at once', steady: 'One by one'};
   const PH = [['retrieve', 'Retrieval', 'k1'], ['queue', 'Waiting in the queue', 'k2'], ['read', 'Model reads the prompt', 'k3'], ['write', 'Model writes the answer', 'k4']];
   const cfg = Object.assign({users: 6, per_user: 2, arrival: 'burst', spacing_ms: 1500, think_ms: 1000, max_tokens: 120}, JSON.parse(localStorage.getItem('aa.sim') || '{}'));
   let run = null, qs = {slots: 2, max_waiting: 24, active: 0, waiting: 0}, qhist = [], past = JSON.parse(localStorage.getItem('aa.simruns') || '[]'), tip;
 
   root.innerHTML = `
     <h1>Load and queue</h1>
-    <p class="lede">One Apple GPU can only write a few answers at the same time. When more people ask at once, someone waits.
+    <p class="lede">One GPU can only write a few answers at the same time. When more people ask at once, someone waits.
       Here simulated users send real questions through the real pipeline. A queue in the API decides who goes next:
       it lets at most <i>slots</i> requests use the model at once, and turns people away when too many are waiting.</p>
     <div class="cols loadcols">
@@ -125,9 +126,9 @@
   }
 
   function paintPast(){
-    $('lPast').innerHTML = past.length ? `<table class="t"><thead><tr><th>Users</th><th>Arrival</th><th class="num">Slots</th><th class="num">Answered</th><th class="num">Turned away</th>
-      <th class="num">p50</th><th class="num">p95</th><th class="num">Queue p50</th><th class="num">Tokens/s</th></tr></thead><tbody>${past.map(p => `<tr><td>${p.users}×${p.per_user}</td><td>${p.arrival}</td>
-      <td class="num">${p.slots}</td><td class="num">${p.done}</td><td class="num">${p.rejected}</td><td class="num">${sec(p.p50)}</td><td class="num">${sec(p.p95)}</td><td class="num">${sec(p.wait50)}</td><td class="num">${p.tps.toFixed(1)}</td></tr>`).join('')}</tbody></table>
+    $('lPast').innerHTML = past.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th>Users</th><th>Arrival</th><th class="num">Slots</th><th class="num">Answered</th><th class="num">Turned away</th>
+      <th class="num">p50</th><th class="num">p95</th><th class="num">Queue p50</th><th class="num">Tokens/s</th></tr></thead><tbody>${past.map(p => `<tr><td>${p.users}×${p.per_user}</td><td>${ARRIVAL[p.arrival] || esc(p.arrival)}</td>
+      <td class="num">${p.slots}</td><td class="num">${p.done}</td><td class="num">${p.rejected}</td><td class="num">${sec(p.p50)}</td><td class="num">${sec(p.p95)}</td><td class="num">${sec(p.wait50)}</td><td class="num">${p.tps.toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
       <p class="note">Try the same users with 1, 2 and 4 slots. More slots cut the queue, but each answer gets slower once the GPU is shared.</p>
       <button class="btn" type="button" id="lClear">Clear</button>` : '<p class="note">Finished runs land here, so you can compare settings.</p>';
     $('lClear')?.addEventListener('click', () => { past = []; localStorage.removeItem('aa.simruns'); paintPast(); });

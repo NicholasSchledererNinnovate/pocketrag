@@ -33,16 +33,16 @@
       <div class="ctl">
         <div class="card ctl">
           <h2 style="margin:0">Ask here</h2>
-          <form class="row-f" id="cAsk"><input type="text" id="cQ" placeholder="Ask, then ask a follow-up" style="flex:1" maxlength="2000"><button class="btn primary" type="submit">Ask</button></form>
           <div class="convo" id="cConvo"><p class="note">The answers also appear in the Pipeline chat.</p></div>
+          <form class="row-f" id="cAsk"><input type="text" id="cQ" placeholder="Ask, then ask a follow-up" style="flex:1" maxlength="2000"><button class="btn primary" type="submit">Ask</button></form>
           <div class="row-f"><label class="row-f note"><input type="checkbox" id="cMem"> Remember the conversation</label><button class="btn" type="button" id="cNew">New conversation</button></div>
         </div>
         <div class="card ctl">
           <h2 style="margin:0">Settings</h2>
           <label>Context window<span class="seg-ctl" id="cWin">${[1024, 2048, 4096, 8192].map(w => `<button type="button" data-w="${w}">${w / 1024}k</button>`).join('')}</span></label>
           <label>Room kept for the answer<span class="seg-ctl" id="cRes">${[256, 512, 1024].map(w => `<button type="button" data-r="${w}">${w}</button>`).join('')}</span></label>
-          <label>When it doesn't fit<span class="seg-ctl" id="cStrat">
-            <button type="button" data-s="oldest">Drop oldest turns</button><button type="button" data-s="passages">Drop passages</button><button type="button" data-s="none">Cut nothing</button></span></label>
+          <label>When it doesn't fit, cut<span class="seg-ctl" id="cStrat">
+            <button type="button" data-s="oldest" title="Drop the oldest turns first">Oldest turns</button><button type="button" data-s="passages" title="Drop the lowest-ranked passages first">Passages</button><button type="button" data-s="none" title="Cut nothing and send it anyway">Nothing</button></span></label>
           <p class="note" id="cStratNote"></p>
           <p class="note">The model itself always runs with an 8k window; smaller sizes here are a budget the server enforces, so you can reach the limit in two or three turns.</p>
         </div>
@@ -84,7 +84,7 @@
     const el = document.getElementById('ctxMini'), t = turns[turns.length - 1];
     if (!el || !t) return;
     const p = t.plan, k = byKind(p), cut = p.parts.filter(x => x.dropped);
-    el.innerHTML = `<p class="note mono" style="margin:0 0 6px">${n(p.used)} of ${n(p.available)} usable tokens · window ${n(p.window)}, ${n(p.reserve)} kept for the answer${t.real ? ` · Ollama counted ${n(t.real)}` : ''}</p>
+    el.innerHTML = `<p class="note mono" style="margin:0 0 6px">~${n(p.used)} of ${n(p.available)} usable tokens (estimated) · window ${n(p.window)}, ${n(p.reserve)} kept for the answer${t.real ? ` · Ollama counted ${n(t.real)}` : ''}</p>
       <div class="grid-tok mini" style="grid-template-columns:repeat(64,1fr)">${gridCells(p)}</div>
       <ul class="klegend">${KINDS.map(([kk, l, c]) => kk === 'reserve' ? `<li><span class="kdot ${c} hatch"></span>${l} · ${n(p.reserve)}</li>` : k[kk] ? `<li><span class="kdot ${c}"></span>${l} · ${n(k[kk])}</li>` : '').join('')}</ul>
       ${cut.length ? `<p class="note" style="margin:8px 0 0">Cut to fit: ${cut.map(x => esc(x.label)).join(' · ')}</p>` : p.over ? `<p class="err" style="margin:8px 0 0">${n(p.over)} tokens over the window, and nothing was cut.</p>` : ''}`;
@@ -124,7 +124,7 @@
     const g = $('cGrid'); g.style.gridTemplateColumns = `repeat(32, 1fr)`; g.innerHTML = html;
     const kinds = byKind(p);
     $('cTitle').textContent = `Turn ${turns.length}: ${t.q ? '“' + t.q.slice(0, 70) + (t.q.length > 70 ? '…' : '') + '”' : 'the latest question'}`;
-    $('cSum').textContent = `${n(p.used)} of ${n(p.available)} usable tokens (window ${n(p.window)} − ${n(p.reserve)} for the answer)${t.real ? ` · Ollama counted ${n(t.real)}` : ''}`;
+    $('cSum').textContent = `~${n(p.used)} of ${n(p.available)} usable tokens, estimated (window ${n(p.window)} − ${n(p.reserve)} for the answer)${t.real ? ` · Ollama counted ${n(t.real)}` : ''}`;
     $('cLegend').innerHTML = KINDS.map(([k, l, c]) => k === 'reserve' ? `<li><span class="kdot ${c} hatch"></span>${l} · ${n(p.reserve)}</li>` : kinds[k] ? `<li><span class="kdot ${c}"></span>${l} · ${n(kinds[k])}</li>` : '').join('');
     const cut = p.parts.filter(x => x.dropped);
     $('cCut').innerHTML = cut.length ? `<p class="note" style="margin:10px 0 0">Cut to fit (${p.strategy === 'oldest' ? 'oldest turns first' : 'lowest-ranked passages first'}):</p>
@@ -148,8 +148,12 @@
   }
 
   function renderChart(){
-    const pts = turns.filter(t => t.real && t.ttft != null);
-    if (pts.length < 1){ $('cChart').innerHTML = '<p class="note">Appears after the first answer.</p>'; return; }
+    // Ollama's real prompt count when it reported one, else the server's estimate
+    const pts = turns.filter(t => t.ttft != null).map(t => ({...t, real: t.real || t.plan.used}));
+    if (pts.length < 1){
+      const answered = turns.filter(t => t.answered).length;
+      $('cChart').innerHTML = `<p class="note">${answered ? `No timing came back for ${answered === 1 ? 'this answer' : `these ${answered} answers`} (generation switched off or failed).` : turns.length ? 'Appears when this answer is written.' : 'Appears after the first answer.'}</p>`; return;
+    }
     const W = 620, H = 200, L = 52, B = 30, T = 10, R = 12;
     const xmax = Math.max(1000, ...pts.map(p => p.real)) * 1.1, ymax = Math.max(500, ...pts.map(p => p.ttft)) * 1.15;
     const x = v => L + v / xmax * (W - L - R), y = v => H - B - v / ymax * (H - B - T);
@@ -158,7 +162,7 @@
       ${ticks(ymax, 3).map(v => `<line class="ax" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke-opacity=".5"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${(v / 1000).toFixed(1)}s</text>`).join('')}
       ${ticks(xmax, 4).map(v => `<text x="${x(v)}" y="${H - 10}" text-anchor="middle">${Math.round(v).toLocaleString()}</text>`).join('')}
       <text x="${W - R}" y="${H - B - 4}" text-anchor="end">prompt tokens →</text>
-      ${pts.map((p, i) => `<circle class="dotm k1" cx="${x(p.real)}" cy="${y(p.ttft)}" r="5" data-tip="Turn ${turns.indexOf(p) + 1}: ${n(p.real)} tokens, first token after ${(p.ttft / 1000).toFixed(2)} s"/><circle cx="${x(p.real)}" cy="${y(p.ttft)}" r="12" fill="transparent" data-tip="Turn ${turns.indexOf(p) + 1}: ${n(p.real)} tokens, first token after ${(p.ttft / 1000).toFixed(2)} s"/>`).join('')}
+      ${pts.map((p, i) => `<circle class="dotm k1" cx="${x(p.real)}" cy="${y(p.ttft)}" r="5" data-tip="Turn ${turns.findIndex(t => t.rid === p.rid) + 1}: ${n(p.real)} tokens, first token after ${(p.ttft / 1000).toFixed(2)} s"/><circle cx="${x(p.real)}" cy="${y(p.ttft)}" r="12" fill="transparent" data-tip="Turn ${turns.findIndex(t => t.rid === p.rid) + 1}: ${n(p.real)} tokens, first token after ${(p.ttft / 1000).toFixed(2)} s"/>`).join('')}
     </svg>`;
   }
 
@@ -185,8 +189,9 @@
       renderAll();
     }
     if (ev.node === 'client' && ev.state === 'start'){ /* question text arrives with the chat */ }
-    if (ev.node === 'generate' && ev.state === 'end' && byRid.has(ev.rid)){
-      const t = byRid.get(ev.rid); t.real = ev.prompt_tokens; t.ttft = ev.ttft_ms; renderAll();
+    if (ev.node === 'generate' && ev.state === 'first_token' && byRid.has(ev.rid)) byRid.get(ev.rid).first = ev.ms;
+    if (ev.node === 'generate' && (ev.state === 'end' || ev.state === 'skip' || ev.state === 'error') && byRid.has(ev.rid)){
+      const t = byRid.get(ev.rid); t.answered = true; t.real = ev.prompt_tokens || null; t.ttft = ev.ttft_ms ?? t.first ?? null; renderAll();
     }
   });
   // the question text: the chat pushes history after each answer; take the last user message
