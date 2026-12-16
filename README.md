@@ -31,9 +31,12 @@ the models and one SQLite file holds the index.
 - **Real attention.** A small open model (Qwen3 0.6B) re-reads the same prompt and answer,
   and forward hooks capture its attention. Hover any answer word to see which earlier words
   it attended to, per layer.
-- **Tool use over MCP.** A real Model Context Protocol server provides a calculator, a clock
-  and your own tools. The model decides when to call them, and the tools stage shows each
-  round.
+- **Tool use over MCP.** A real Model Context Protocol server provides a calculator, a clock,
+  reminders, a calendar and your own tools. The model decides when to call them, and the tools
+  stage shows each round. Ask "remind me to call Sam tomorrow at 9am" or "what's on this week?".
+- **A built-in guide.** The default knowledge base is pocketrag's own guide: what the project
+  is, how to use it, and a definition of every step in the pipeline. Each step has an "Ask the
+  guide about this step" button, so the lab explains itself through its own RAG.
 - **Many users, one model.** A first-come, first-served queue sits in front of the model.
   Several people can chat at once, each with their own memory, and a load tester measures
   throughput against latency.
@@ -73,8 +76,9 @@ The plan
   Memory       about 6.3 GB while answering, of 16 GB
 ```
 
-Then open http://127.0.0.1:8000/ and ask something about the bundled FastAPI docs. Try
-*"My React app on localhost:3000 is blocked when it calls my API. How do I allow it?"*
+Then open http://127.0.0.1:8000/ and try a starter question such as *"Explain the fusion
+step"*. Switch the knowledge base to the bundled FastAPI docs to try *"My React app on
+localhost:3000 is blocked when it calls my API. How do I allow it?"*
 
 If you don't have any models yet, `./lab demo` runs the web UI against a stand-in model
 server.
@@ -154,7 +158,7 @@ retrieval shows up in the pull request.
 ```bash
 ./lab setup            # venv + editable install + models
 ./lab up               # index the docs, start the API with live reload
-pytest -q              # 59 tests, no network or models needed
+pytest -q              # 72 tests, no network or models needed
 ruff check src tests && ruff format --check src tests
 ```
 
@@ -181,6 +185,8 @@ src/pocketrag/
   attribution.py        which passage each part of the answer draws on
   attention.py          real attention from Qwen3 0.6B
   tools.py, mcp_*.py    MCP server, host and the model's tool loop
+  planner.py            reminders and calendar tools (natural times, one JSON file)
+  guide/                the starter knowledge base: the project explained, step by step
   events.py             event bus behind the live diagram
   modelqueue.py         first-come, first-served model queue
   evaluate.py           retrieval + answer metrics, LLM-as-judge
