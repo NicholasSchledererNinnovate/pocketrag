@@ -118,12 +118,12 @@ cmd_down() {
 cmd_smoke() {
   bold "Smoke test against $API_URL"
   curl -fsS "$API_URL/health" >/dev/null && ok "/health" || die "/health failed"
-  curl -fsS "$API_URL/search?q=CORS%20allowed%20origins&k=1" | grep -q cors.md \
-    && ok "/search finds cors.md" || die "/search did not return cors.md"
+  found=$(curl -fsS "$API_URL/search?q=CORS%20allowed%20origins&k=1") || die "/search failed"
+  grep -q cors.md <<<"$found" && ok "/search finds cors.md" || die "/search did not return cors.md"
   if curl -fsS "$API_URL/ready" >/dev/null 2>&1; then
-    curl -fsS -X POST "$API_URL/ask" -H 'content-type: application/json' \
-      -d '{"question":"How do I return a 404 error?"}' | grep -q '"answer"' \
-      && ok "/ask answered" || die "/ask failed"
+    answer=$(curl -fsS -X POST "$API_URL/ask" -H 'content-type: application/json' \
+      -d '{"question":"How do I return a 404 error?"}') || die "/ask failed"
+    grep -q '"answer"' <<<"$answer" && ok "/ask answered" || die "/ask failed"
   else
     warn "/ready is 503 (no model reachable): skipped /ask"
   fi
