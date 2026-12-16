@@ -155,3 +155,15 @@ def test_custom_tools_over_a_real_stdio_server(retriever, tmp_path):
     assert any(t["name"] == "get_order" and t["custom"] for t in tools)
     env = {"POCKETRAG_MCP_TOOLS": str(tmp_path / "mcp-tools.json")}
     assert "get_order" in [t["name"] for t in list_tools(env)]
+
+
+def test_compare_runs_all_three_search_types(retriever, tmp_path):
+    r = client(retriever, tmp_path).get("/compare", params={"q": "How do I read a cookie?", "k": 3})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["terms"] == ["cookie", "do", "how", "read"]
+    assert body["vector"]["dims"] > 0
+    for mode in ("keyword", "dense", "hybrid"):
+        assert len(body[mode]) <= 3
+        for row in body[mode]:
+            assert {"id", "dense_rank", "keyword_rank", "matched"} <= set(row)

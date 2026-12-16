@@ -409,6 +409,7 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
     <span class="swsum" id="swsum"></span>
   </div>
   <section class="layer" data-layer="infra"></section>
+  <section class="layer ragsec" id="ragtype" aria-label="Which kind of search"></section>
   <section class="layer" data-layer="indexing"></section>
   <section class="layer" data-layer="interface"></section>
   <section class="layer" data-layer="retrieval"></section>
@@ -496,7 +497,9 @@ const NODES = {
   extract:    {layer: 'indexing', cls: 'idx', title: 'Extract', sub: 'plain text'},
   chunk:      {layer: 'indexing', cls: 'idx', title: 'Chunk',   sub: 'by heading'},
   embed_docs: {layer: 'indexing', cls: 'mdl', title: 'Embed',   sub: '768 numbers each'},
-  store:      {layer: 'indexing', cls: 'idx', title: 'Store',   sub: 'SQLite + FTS5'},
+  store:      {layer: 'indexing', cls: 'idx', title: 'Vector table', sub: 'vectors · SQLite'},
+  tokens:     {layer: 'indexing', cls: 'idx', title: 'Tokenise', sub: 'text → words'},
+  fts:        {layer: 'indexing', cls: 'idx', title: 'Keyword index', sub: 'word → passages · FTS5'},
   client:   {layer: 'interface',  cls: 'app', title: 'Client',         sub: 'browser · curl · agent'},
   api:      {layer: 'interface',  cls: 'app', title: 'API',            sub: 'FastAPI · /ask /search'},
   embed:    {layer: 'retrieval',  cls: 'mdl', title: 'Embed query',    sub: 'nomic-embed-text · Ollama'},
@@ -508,20 +511,20 @@ const NODES = {
   answer:   {layer: 'generation', cls: 'app', title: 'Answer',         sub: 'cited · streamed'},
 };
 // Each step and the steps that feed it. Edges are drawn between whatever boxes these map to.
-const FEEDS = {extract: ['source'], chunk: ['extract'], embed_docs: ['chunk'], store: ['embed_docs'],
+const FEEDS = {extract: ['source'], chunk: ['extract'], embed_docs: ['chunk'], store: ['embed_docs'], tokens: ['chunk'], fts: ['tokens'],
   api: ['client'], embed: ['api'], vector: ['embed'], keyword: ['api'],
   fusion: ['vector','keyword'], prompt: ['fusion'], generate: ['prompt'], answer: ['generate']};
 
 // ---- where each step runs --------------------------------------------------------
 const LOC = {
   browser: 'Your browser', api: 'api container', ollama: 'Ollama · runner GPU', volume: 'index volume', docs: 'docs folder'};
-const WHERE = {source: 'docs', files: 'docs', extract: 'api', chunk: 'api', embed_docs: 'ollama', vecstore: 'ollama', store: 'volume',
+const WHERE = {source: 'docs', files: 'docs', extract: 'api', chunk: 'api', embed_docs: 'ollama', vecstore: 'ollama', store: 'volume', tokens: 'api', fts: 'volume',
   client: 'browser', api: 'api', embed: 'ollama', vector: 'api', keyword: 'volume', retrieve: 'api', fusion: 'api',
   prompt: 'api', generate: 'ollama', answer: 'api'};
 const locChip = id => WHERE[id] ? `<span class="loc l-${WHERE[id]}">${LOC[WHERE[id]]}</span>` : '';
 // Which hops between machines/containers each step uses (see the Infrastructure layer).
 const HOPS_OF = {client: ['br-ts', 'ts-api'], api: ['ts-api'], embed: ['api-oll'], embed_docs: ['api-oll'], generate: ['api-oll'],
-  keyword: ['api-vol'], store: ['api-vol'], source: ['docs-api'], extract: ['docs-api']};
+  keyword: ['api-vol'], store: ['api-vol'], fts: ['api-vol'], source: ['docs-api'], extract: ['docs-api']};
 
 // ---- switches: turn parts of the pipeline off to see what each contributes -------
 const SWITCHES = {
@@ -535,6 +538,89 @@ const SWITCHES = {
 const sw = Object.assign(Object.fromEntries(Object.keys(SWITCHES).map(k => [k, true])), JSON.parse(localStorage.getItem('aa.switches') || '{}'));
 const SW_OF = {vector: ['vector'], keyword: ['keyword'], retrieve: ['vector', 'keyword'], prompt: ['context', 'instructions'],
   generate: ['generate'], api: ['stream']};
+// ---- which kind of search (retrieval) this RAG uses ---------------------------------
+const RAG = {
+  keyword: {short: 'Keyword search', name: 'Keyword search', tag: 'sparse · BM25',
+    stores: 'An inverted index: every word, and the passages it appears in (SQLite FTS5).',
+    finds: 'Passages that share the question\'s exact words. Rare words count more than common ones.',
+    good: 'Exact names: function and parameter names, error messages, IDs.',
+    misses: 'Other wording for the same idea: "blocked by the browser" never matches "CORS".',
+    cost: 'No model call. A lookup in the index, about a millisecond.',
+    tryq: 'What does response_model_exclude_unset do?'},
+  dense: {short: 'Vector search', name: 'Vector search', tag: 'dense · embeddings',
+    stores: 'One list of 768 numbers per passage, made by an embedding model (nomic-embed-text).',
+    finds: 'Passages whose meaning is closest to the question\'s, by cosine similarity, whatever words they use.',
+    good: 'Questions in plain language, and paraphrases.',
+    misses: 'Exact rare names can blur into similar-looking ones.',
+    cost: 'The question must be embedded first: one call to Ollama.',
+    tryq: 'My React app on localhost:3000 gets blocked by the browser when it calls my API. How do I allow it?'},
+  hybrid: {short: 'Hybrid search', name: 'Hybrid', tag: 'both · fused by rank',
+    stores: 'Both indexes, built from the same chunks.',
+    finds: 'Runs both searches (30 candidates each) and merges the lists with reciprocal rank fusion.',
+    good: 'Both kinds of question. The usual default for RAG.',
+    misses: 'A passage only one search finds can be pushed down by passages both find.',
+    cost: 'An embedding call plus both searches.',
+    tryq: 'How do I read a cookie in FastAPI?'},
+};
+const ragMode = () => sw.vector && sw.keyword ? 'hybrid' : sw.vector ? 'dense' : sw.keyword ? 'keyword' : 'none';
+const UNUSED = id => (['embed_docs', 'store'].includes(id) && !sw.vector) || (['tokens', 'fts'].includes(id) && !sw.keyword);
+let cmp = null, cmpBusy = false;
+function setRag(m){
+  sw.vector = m !== 'keyword'; sw.keyword = m !== 'dense';
+  localStorage.setItem('aa.switches', JSON.stringify(sw)); renderAll(); swSummary();
+}
+function renderRag(){
+  const sec = $('ragtype'), m = ragMode();
+  const row = (k, l) => `<tr><th>${l}</th>${['keyword', 'dense', 'hybrid'].map(x => `<td class="${x === m ? 'sel' : ''}">${esc(RAG[x][k])}</td>`).join('')}</tr>`;
+  sec.innerHTML = `<div class="lhead"><span class="ltitle">Which kind of RAG: how passages are found</span></div>
+    <div class="ragbar"><div class="seg" role="radiogroup" aria-label="Search type">
+      ${['keyword', 'dense', 'hybrid'].map(x => `<button type="button" role="radio" aria-checked="${x === m}" data-rag="${x}">${RAG[x].name}<small>${RAG[x].tag}</small></button>`).join('')}
+    </div><p class="note">${m === 'none' ? 'Both searches are switched off, so nothing is retrieved and the model answers from memory.' :
+      `Now using <b>${RAG[m].name}</b>. Both indexes are always built, so switching needs no re-indexing: only the search changes. The next question uses it.`}</p></div>
+    <table class="ragtbl"><thead><tr><th></th>${['keyword', 'dense', 'hybrid'].map(x => `<th class="${x === m ? 'sel' : ''}">${RAG[x].name}<br><small>${RAG[x].tag}</small></th>`).join('')}</tr></thead>
+      <tbody>${row('stores', 'What it stores')}${row('finds', 'How it finds passages')}${row('good', 'Good at')}${row('misses', 'Misses')}${row('cost', 'Cost per question')}</tbody></table>
+    <div class="cmpbox"><div class="cmphead"><b>Compare all three on one question</b>
+      <span class="note">Same question, three searches, top 5 each. Hover a passage to find it in the other lists.</span></div>
+      <form class="cmpform" id="cmpForm"><input id="cmpQ" placeholder="Type a question" value="${esc(cmp?.query || '')}">
+        <button type="submit" class="pbtn go" ${cmpBusy ? 'disabled' : ''}>${cmpBusy ? 'Searching…' : 'Compare'}</button></form>
+      <div class="cmptry">${['keyword', 'dense'].map(x => `<button type="button" class="pbtn" data-cmpq="${esc(RAG[x].tryq)}">Try: ${esc(RAG[x].tryq.length > 48 ? RAG[x].tryq.slice(0, 46) + '…' : RAG[x].tryq)}</button>`).join('')}</div>
+      ${cmp ? cmpHTML(cmp) : ''}
+      <p class="note">Other kinds of RAG change what happens around this step, not the search itself: rewriting the question first (HyDE, multi-query), re-ranking with a second model, graph RAG over linked entities, or agentic RAG, where the model decides when to search (see Tools (MCP)).</p></div>`;
+  sec.querySelector('#cmpForm').onsubmit = e => { e.preventDefault(); runCompare($('cmpQ').value.trim()); };
+}
+function cmpHTML(c){
+  const how = {keyword: `<div class="how">question → words: ${c.terms.map(t => `<code>${esc(t)}</code>`).join(' ')}</div>`,
+    dense: `<div class="how">question → ${c.vector.dims} numbers: <code>[${c.vector.head.join(', ')}, …]</code></div>`,
+    hybrid: `<div class="how">both lists (${c.candidates} each), merged by 1 / (60 + rank)</div>`};
+  const ms = {keyword: `${c.ms.keyword} ms`, dense: `${c.ms.embed} ms to embed + ${c.ms.dense} ms`, hybrid: `${(c.ms.embed + c.ms.dense + c.ms.keyword).toFixed(1)} ms`};
+  const other = (r, x) => x === 'keyword' ? (r.dense_rank ? `vector #${r.dense_rank}` : `not in vector top ${c.candidates}`)
+    : x === 'dense' ? (r.keyword_rank ? `keyword #${r.keyword_rank}` : `not in keyword top ${c.candidates}`)
+    : `keyword ${r.keyword_rank ? '#' + r.keyword_rank : '–'} · vector ${r.dense_rank ? '#' + r.dense_rank : '–'}`;
+  const col = x => `<div class="cmpcol ${x === ragMode() ? 'sel' : ''}"><h4>${RAG[x].name} <span class="mono">${ms[x]}</span></h4>${how[x]}
+    <ol>${c[x].map(r => `<li data-cid="${esc(r.id)}"><b>${esc(r.section)}</b><span class="mono">${esc(r.source)} · ${other(r, x)}</span>
+      ${r.matched.length ? `<span class="words">words in it: ${r.matched.map(t => `<code>${esc(t)}</code>`).join(' ')}</span>` : '<span class="words">none of the question\'s words</span>'}</li>`).join('') || '<li class="muted">Nothing found.</li>'}</ol></div>`;
+  return `<div class="cmpgrid">${col('keyword')}${col('dense')}${col('hybrid')}</div>`;
+}
+async function runCompare(q){
+  if (!q || cmpBusy) return;
+  cmpBusy = true; cmp = {...(cmp || {}), query: q}; renderRag();
+  try {
+    const r = await fetch('/compare?' + new URLSearchParams({q, k: 5, collection: AA.collection}));
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    cmp = await r.json();
+  } catch (err){ cmp = null; alert('Compare failed: ' + err.message); }
+  cmpBusy = false; renderRag(); requestAnimationFrame(layoutWires);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-rag]'); if (b) setRag(b.dataset.rag);
+  const t = e.target.closest?.('[data-cmpq]'); if (t){ $('cmpQ').value = t.dataset.cmpq; runCompare(t.dataset.cmpq); }
+});
+document.addEventListener('mouseover', e => {
+  const li = e.target.closest?.('.cmpcol li[data-cid]');
+  document.querySelectorAll('.cmpcol li.hl').forEach(x => x.classList.remove('hl'));
+  if (li) document.querySelectorAll(`.cmpcol li[data-cid="${CSS.escape(li.dataset.cid)}"]`).forEach(x => x.classList.add('hl'));
+});
+
 function isOff(id){
   if (id === 'embed') return !sw.vector;
   if (id === 'fusion') return !(sw.vector && sw.keyword);
@@ -553,8 +639,12 @@ const INFO = {
     see: 'Smaller chunks give sharper matches but less context per passage. The chunk list shows the heading path carried with each one.', code: 'chunking.py · chunk_document()'},
   embed_docs: {def: 'An embedding: a list of 768 numbers that captures what a passage means.', job: 'Sends each chunk to nomic-embed-text in Ollama, on the runner\'s GPU, outside the container.',
     see: 'This is the slow part of indexing: watch the Embed box time each file.', code: 'embeddings.py · OllamaEmbedder.embed_documents()'},
-  store: {def: 'The index: where passages and their vectors are kept for searching.', job: 'Writes each chunk\'s text into a SQLite full-text (FTS5) table and its vector into a vectors table, in one file on a Docker volume that survives restarts.',
-    see: 'Index changes skips files whose content hash hasn\'t changed, so re-indexing is instant.', code: 'store.py · VectorStore.replace_document()'},
+  store: {def: 'The vector table: each passage\'s 768 numbers, ready to compare with a question\'s.', job: 'Writes each chunk\'s vector into a SQLite table, in one file on a Docker volume that survives restarts. Vector search reads it.',
+    see: 'Switch the search type to Keyword search: this lane is still built, but nothing reads it.', code: 'store.py · VectorStore.replace_document()'},
+  tokens: {def: 'Tokenising: splitting text into the words a keyword index looks up.', job: 'SQLite FTS5 lower-cases the text, splits it on spaces and punctuation, and trims word endings (Porter stemming), so "Cookies" and "cookie" are the same term. No model is involved.',
+    see: 'In the comparison above, the keyword column shows which of the question\'s words each passage contains.', code: 'store.py · chunks_fts (SQLite FTS5)'},
+  fts: {def: 'An inverted index: for every word, the list of passages it appears in, and how often.', job: 'Keyword search (BM25) reads it: a passage scores higher when it contains more of the question\'s words, and rare words count more. Built in the same SQLite file as the vectors.',
+    see: 'Ask for an exact name like response_model_exclude_unset in Keyword search, then in Vector search.', code: 'store.py · VectorStore.keyword_search()'},
   client: {def: 'Whoever asks: this page, curl, or another program.', job: 'Sends the question over HTTP and reads the answer back as a stream of events.',
     see: 'Your browser is on another machine: the request crosses Tailscale to reach the runner.', code: 'static/diagram.html · ask()'},
   api: {def: 'The web server that runs the pipeline.', job: 'FastAPI in a Docker container. It checks the request, runs retrieval, builds the prompt, calls the model and streams the answer back as Server-Sent Events.',
@@ -618,7 +708,9 @@ function nodeHTML(id, i, extraCls = '', title, sub, body = ''){
   const n = NODES[id] || {};
   const own = (SW_OF[id] || []).length === 1 ? swBtn(SW_OF[id][0]) : '';
   const info = INFO[id] ? `<button type="button" class="ibtn" data-info="${id}" aria-expanded="${openInfo.has(id)}" title="What is this?">i</button>` : '';
-  const cls = [n.cls || '', extraCls, isOff(id) ? 'off' : '', openInfo.has(id) ? 'withinfo' : ''].join(' ');
+  const unused = UNUSED(id);
+  const cls = [n.cls || '', extraCls, isOff(id) || unused ? 'off' : '', openInfo.has(id) ? 'withinfo' : ''].join(' ');
+  if (unused) body = `<div class="unusedtag">built, but not searched in ${RAG[ragMode()]?.short || 'this mode'}</div>` + body;
   return `<div class="node ${cls}" data-box="${id}" style="--i:${i}">
     <div class="t"><span>${esc(title || n.title)}</span><span class="acts"><span class="ms mono"></span>${own}${info}</span></div>
     <div class="s">${esc(sub || n.sub)}</div>${extraCls.includes('stage') ? '' : `<div class="locrow">${locChip(id)}</div>`}
@@ -647,7 +739,9 @@ function renderLayer(layer){
   } else if (layer === 'indexing'){
     body = (open
       ? `<div class="stages">${stage('files', 0)}${stage('chunk', 1)}${stage('vecstore', 2)}</div>`
-      : `<div class="rows"><div class="row tight">${['source','extract','chunk','embed_docs','store'].map((n, i) => nodeHTML(n, i, 'sm')).join('')}</div></div>`)
+      : `<div class="fork">${['source','extract','chunk'].map((n, i) => `<div class="trunk">${nodeHTML(n, i, 'sm')}</div>`).join('')}
+           <div class="lane dense"><span class="lanetag">dense · for vector search</span>${nodeHTML('embed_docs', 3, 'sm')}${nodeHTML('store', 4, 'sm')}</div>
+           <div class="lane sparse"><span class="lanetag">sparse · for keyword search</span>${nodeHTML('tokens', 3, 'sm')}${nodeHTML('fts', 4, 'sm')}</div></div>`)
       + `<div class="idxbar"><button type="button" class="pbtn go" data-ingest="0">Index changes</button>
          <button type="button" class="pbtn" data-ingest="1">Rebuild all</button><span class="msg" id="idxmsg">${idxLine()}</span></div>`;
   } else if (layer === 'interface'){
@@ -658,7 +752,7 @@ function renderLayer(layer){
     body = open
       ? `<div class="stages">${stage('embed', 2)}${stage('retrieve', 3)}${stage('fusion', 4)}</div>`
       : `<div class="grid2">
-           <div class="c1">${nodeHTML('embed', 2)}</div>
+           <div class="c1"><span class="lanetag">dense</span>${nodeHTML('embed', 2)}</div><div class="c2 tagonly"><span class="lanetag">sparse</span></div>
            <div class="c1">${nodeHTML('vector', 3)}</div><div class="c2">${nodeHTML('keyword', 4)}</div>
            <div class="span">${nodeHTML('fusion', 5)}</div></div>`;
   } else if (layer === 'assembly'){
@@ -765,6 +859,7 @@ async function loadTopology(){
 }
 
 function renderAll(){
+  renderRag();
   for (const l of LAYERS) renderLayer(l);
   requestAnimationFrame(() => { layoutWires(); paint(); });
   document.fonts?.ready.then(layoutWires);
@@ -1220,7 +1315,7 @@ function setMs(node, ms, err){
 const DETAIL_OF = {client: ['client'], api: ['api'], embed: ['embed', 'client', 'prompt'], vector: ['retrieve'], keyword: ['retrieve', 'prompt'],
   fusion: ['fusion'], prompt: ['prompt'], generate: ['generate', 'ctx'], answer: ['answer', 'client', 'prompt']};
 
-const INDEX_BOXES = new Set(['source', 'extract', 'chunk', 'embed_docs', 'store', 'files', 'vecstore']);
+const INDEX_BOXES = new Set(['source', 'extract', 'chunk', 'embed_docs', 'store', 'tokens', 'fts', 'files', 'vecstore']);
 const INDEX_NODES = new Set(['ingest', 'source', 'extract', 'chunk', 'embed_docs', 'store']);
 function onEvent(ev){
   if (INDEX_NODES.has(ev.node)){

@@ -203,3 +203,45 @@ table.t tr[data-pick]:hover td{background:color-mix(in srgb,var(--app-tint) 50%,
 .gauge i.wait{background:#f47230;border-color:#f47230}
 @media (max-width:1000px){.kbcols,.mcpcols,.ctxcols,.loadcols{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.rise,.msgrow{animation:fade var(--dur-enter) linear both;animation-delay:0s}.pending{animation:none}.colist button:hover{transform:none}.btn:active{transform:none}}
+
+/* which kind of RAG */
+.ragsec .ragbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.ragsec .seg button{display:grid;text-align:left;line-height:1.25;padding:6px 14px}
+.ragsec .seg button small{font-size:10.5px;color:var(--muted);font-family:"IBM Plex Mono",monospace}
+.ragsec .seg button[aria-checked="true"] small{color:inherit;opacity:.75}
+.ragsec .ragbar .note{flex:1;min-width:240px;margin:0}
+.ragtbl{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;margin-bottom:16px}
+.ragtbl th,.ragtbl td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--hair)}
+.ragtbl tbody th{font-weight:500;color:var(--muted);width:130px}
+.ragtbl thead th{font-weight:500}
+.ragtbl thead th small{font:10.5px "IBM Plex Mono",monospace;color:var(--muted)}
+.ragtbl .sel{background:var(--card);box-shadow:inset 1px 0 0 var(--hair-2),inset -1px 0 0 var(--hair-2)}
+.ragtbl td{transition:background var(--dur-tint) var(--ease-out-soft)}
+.cmpbox{border:1px solid var(--hair);border-radius:12px;background:var(--card);padding:14px 16px;display:grid;gap:10px}
+.cmphead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.cmphead .note{margin:0}
+.cmpform{display:flex;gap:8px}.cmpform input{flex:1;font:inherit;font-size:13px;border:1px solid var(--hair-2);border-radius:8px;padding:7px 10px;background:var(--paper)}
+.cmptry{display:flex;gap:8px;flex-wrap:wrap}.cmptry .pbtn{font-size:12px}
+.cmpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cmpcol{border:1px solid var(--hair);border-radius:10px;padding:10px 12px;background:var(--paper);animation:rise var(--dur-enter) var(--ease-out-soft) both}
+.cmpcol:nth-child(2){animation-delay:24ms}.cmpcol:nth-child(3){animation-delay:48ms}
+.cmpcol.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.cmpcol h4{margin:0 0 4px;font-size:13px;font-weight:500;display:flex;justify-content:space-between;gap:8px}
+.cmpcol h4 .mono{font-size:10.5px;color:var(--muted);font-weight:400}
+.cmpcol .how{font-size:11.5px;color:var(--muted);margin-bottom:8px;overflow-wrap:anywhere}
+.cmpcol code{font:10.5px "IBM Plex Mono",monospace;background:var(--card);border:1px solid var(--hair);border-radius:4px;padding:0 3px}
+.cmpcol ol{margin:0;padding-left:18px;display:grid;gap:6px}
+.cmpcol li{font-size:12px;display:grid;gap:1px;border-radius:6px;padding:3px 5px;margin-left:-5px;cursor:default;
+  transition:background var(--dur-tint) var(--ease-out-soft)}
+.cmpcol li.hl{background:color-mix(in srgb,#f47230 20%,transparent)}
+.cmpcol li .mono{font-size:10.5px;color:var(--muted)}
+.cmpcol li .words{font-size:11px;color:var(--muted)}
+@media (max-width:1100px){.cmpgrid{grid-template-columns:minmax(0,1fr)}.ragtbl{table-layout:auto}}
+/* indexing forks into a dense lane and a sparse lane */
+.fork{display:grid;grid-template-columns:repeat(3,auto) auto;grid-template-rows:auto auto;column-gap:22px;row-gap:18px;justify-content:center;align-items:center}
+.fork .trunk{grid-row:1/3}
+.fork .lane{grid-column:4;display:flex;gap:22px;position:relative;padding-top:16px}
+.lanetag{font:10px "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block}
+.fork .lanetag{position:absolute;top:0;left:0}
+.grid2 .lanetag{margin-bottom:6px;text-align:center}
+.grid2 .tagonly{align-self:end}
+.unusedtag{font-size:10.5px;color:var(--muted);margin-top:4px;font-style:italic}
