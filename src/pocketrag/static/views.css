@@ -265,8 +265,8 @@ table.t tr[data-pick]:hover td{background:color-mix(in srgb,var(--app-tint) 50%,
 .toolchip.err{border-left-color:#b0443c}
 
 /* ---- the stage grid: rows are stages, columns are the dense lane, shared steps, sparse lane */
-.sgrid{--gut:132px;--tabc:118px;display:grid;gap:0;margin-top:8px}
-.shead,.srow{display:grid;grid-template-columns:var(--gut) repeat(3,minmax(0,1fr)) var(--tabc);column-gap:14px;align-items:center}
+.sgrid{--gut:112px;--tabc:96px;display:grid;gap:0;margin-top:8px}
+.shead,.srow{display:grid;grid-template-columns:var(--gut) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) var(--tabc);column-gap:10px;align-items:center}
 .shead{font:10px "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:4px 0 8px;text-align:center}
 .shead span:last-child{text-align:right}
 .phase{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid var(--hair);padding:12px 0 6px;margin-top:6px}
@@ -289,9 +289,14 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 .cell.lanecell.dense{background:color-mix(in srgb,#257de0 5%,transparent)}
 .cell.lanecell.sparse{background:color-mix(in srgb,#f2a600 7%,transparent)}
 .cell.faded{filter:opacity(.45)}
-.node.g{width:auto;flex:1 1 0;max-width:230px;min-width:0;padding:8px 10px 8px 24px;min-height:52px}
-.node.g::before{left:10px;top:15px}
-.node.g .t{font-size:13px}.node.g .t>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node.g{width:auto;flex:1 1 0;max-width:230px;min-width:0;padding:7px 8px 7px 20px;min-height:50px;cursor:pointer}
+.node.g::before{left:8px;top:14px}
+.node.g .t{font-size:12.5px;display:block;line-height:1.3}
+.node.g .t>span:first-child{overflow-wrap:anywhere}
+.node.g .acts{float:right;margin:0 0 2px 4px}
+.node.g .acts .ibtn{display:none}
+.node.g .s{font-size:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cell{gap:8px;padding:0 4px}
 .node.g.withinfo{max-width:none}
 .sgrid .node.g .locrow{display:none}
 .showloc .sgrid .node.g .locrow{display:block}

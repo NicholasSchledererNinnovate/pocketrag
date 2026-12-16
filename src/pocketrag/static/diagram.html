@@ -510,7 +510,7 @@ const NODES = {
 // Each step and the steps that feed it. Edges are drawn between whatever boxes these map to.
 const FEEDS = {extract: ['source'], chunk: ['extract'], embed_docs: ['chunk'], store: ['embed_docs'], tokens: ['chunk'], fts: ['tokens'],
   api: ['client'], embed: ['api'], terms: ['api'], vector: ['embed'], keyword: ['terms'],
-  fusion: ['vector','keyword'], memory: ['client'], prompt: ['fusion', 'memory', 'budget'], queue: ['prompt'], tools: ['queue'], generate: ['tools', 'queue'], answer: ['generate']};
+  fusion: ['vector','keyword'], prompt: ['fusion', 'memory', 'budget'], queue: ['prompt'], tools: ['queue'], generate: ['tools', 'queue'], answer: ['generate']};
 
 // ---- where each step runs --------------------------------------------------------
 const LOC = {
@@ -775,6 +775,9 @@ function renderGrid(){
   drawVector();
 }
 document.addEventListener('click', e => {
+  // clicking a step on the grid opens its row
+  const nb = e.target.closest?.('.sgrid .node.g');
+  if (nb && !e.target.closest('button, a, input')){ const n = +nb.closest('.srow').dataset.row; if (!openRows.has(n)){ openRows.add(n); saveRows(); renderAll(); } return; }
   const t = e.target.closest?.('[data-rowtog]');
   if (t){ const n = +t.dataset.rowtog; openRows.has(n) ? openRows.delete(n) : openRows.add(n); saveRows(); renderAll(); return; }
   if (e.target.closest?.('[data-fold]')){ idxFolded = !idxFolded; localStorage.setItem('aa.idxfold', idxFolded ? '1' : '0'); renderAll(); }
