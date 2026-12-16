@@ -52,7 +52,7 @@ class Switches(BaseModel):
     vector: bool = Field(True, description="Vector (meaning) search")
     keyword: bool = Field(True, description="Keyword (BM25) search")
     context: bool = Field(True, description="Put the retrieved passages in the prompt")
-    instructions: bool = Field(True, description="The system prompt: answer only from passages, cite")
+    instructions: bool = Field(True, description="System prompt: answer from passages, cite")
     generate: bool = Field(True, description="Call the language model at all")
 
 
@@ -202,7 +202,8 @@ def create_app(
             for node in ("embed", "fusion"):
                 bus.publish(node, "skip", reason="no search is switched on")
         elif mode is Mode.keyword:
-            bus.publish("embed", "skip", reason="vector search is off, so the question isn't embedded")
+            bus.publish("embed", "skip",
+                        reason="vector search is off, so the question isn't embedded")
         hits = retrieve(req.question, req.k, mode) if mode else []
         sources = [_source(i, h) for i, h in enumerate(hits, 1)]
         messages = build_messages(req.question, hits, sw.instructions, sw.context)
