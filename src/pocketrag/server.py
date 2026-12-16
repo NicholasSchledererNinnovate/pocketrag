@@ -373,7 +373,9 @@ def create_app(
                                        max_tokens=req.reserve or None)
                 # The answer may use the room reserved for it, no more: a small model at
                 # temperature 0 can otherwise repeat itself until the window is full.
-                yield from llm.stream(msgs, max_tokens=req.reserve or None, tools=fn_tools or None)
+                # Without the tool list: Ollama can't report token probabilities alongside tools,
+                # and the tool results are already in the conversation.
+                yield from llm.stream(msgs, max_tokens=req.reserve or None)
 
         if req.stream:
 
