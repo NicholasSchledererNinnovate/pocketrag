@@ -8,9 +8,14 @@ WORKDIR /src
 # Copy only what the install needs, so code edits don't bust the dependency layer.
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-# CPU-only torch (Docker on a Mac has no GPU anyway) keeps the image ~1 GB smaller than CUDA.
-RUN /venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch \
- && /venv/bin/pip install '.[server,pdf,attention]'
+# The attention heat map needs torch + transformers (~1 GB). Build with WITH_ATTENTION=0 to
+# leave them out; the page then says the feature isn't installed. CPU-only torch: Docker on a
+# Mac has no GPU anyway, and it is about 1 GB smaller than the CUDA build.
+ARG WITH_ATTENTION=1
+RUN if [ "$WITH_ATTENTION" = "1" ]; then \
+      /venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch \
+      && /venv/bin/pip install '.[server,pdf,attention]'; \
+    else /venv/bin/pip install '.[server,pdf]'; fi
 
 # ---- runtime stage: small image, non-root user, no compilers --------------------------
 FROM python:3.12-slim

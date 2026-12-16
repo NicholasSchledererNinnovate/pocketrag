@@ -9,7 +9,10 @@
 #   docker compose -f compose.yml -f compose.ollama.yml up -d
 
 x-app: &app
-  build: .
+  build:
+    context: .
+    args:
+      WITH_ATTENTION: ${WITH_ATTENTION:-1}
   image: ghcr.io/${GITHUB_OWNER:-local}/pocketrag:${TAG:-latest}
   env_file:
     - path: .env
@@ -19,6 +22,7 @@ x-app: &app
     POCKETRAG_DOCS: /docs
     POCKETRAG_OLLAMA_URL: ${POCKETRAG_OLLAMA_URL:-http://host.docker.internal:11434}
     POCKETRAG_EMBEDDER: ${POCKETRAG_EMBEDDER:-ollama}
+    POCKETRAG_ATTENTION: ${POCKETRAG_ATTENTION:-1}
   extra_hosts:
     - "host.docker.internal:host-gateway"   # makes the name work on Linux too
   volumes:

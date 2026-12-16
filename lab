@@ -90,7 +90,11 @@ cmd_up() {
       docker compose up -d --build
       wait_ready ;;
     docker-ollama)
-      docker compose -f compose.yml -f compose.ollama.yml up -d --build
+      # install.sh may have set COMPOSE_FILE (adding the NVIDIA overlay); respect it.
+      case "${COMPOSE_FILE:-}" in
+        *compose.ollama.yml*) docker compose up -d --build ;;
+        *) docker compose -f compose.yml -f compose.ollama.yml up -d --build ;;
+      esac
       wait_ready ;;
     *) die "Unknown mode '$mode'. Use: native | docker | docker-ollama" ;;
   esac

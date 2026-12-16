@@ -24,7 +24,9 @@ KEEP = 6  # answers kept in memory
 
 
 def available() -> str | None:
-    """None when torch and transformers are importable, else the reason they aren't."""
+    """None when the feature can run, else the reason it can't."""
+    if os.environ.get("POCKETRAG_ATTENTION", "1") == "0":
+        return "attention is switched off on this server (POCKETRAG_ATTENTION=0)"
     try:
         import torch  # noqa: F401
         import transformers  # noqa: F401
