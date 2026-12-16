@@ -7,7 +7,11 @@ Endpoints
   POST /ask      answer with citations; `"stream": true` returns Server-Sent Events
   POST /trace    the same pipeline as SSE, one event per phase with timings (powers the console)
   GET  /events   live Server-Sent Events: which part of the system each request is in
-  POST /ingest   re-index the documents folder, reporting each file's steps on /events
+  POST /ingest   re-index a collection, reporting each file's steps on /events
+  /kb/...        knowledge base: collections, uploads, files and their chunks
+  /queue         the model queue: slots and waiting limit
+  /sim/...       simulated users, to load the queue
+  /mcp/...       the MCP lab: list tools, define custom ones, run the tool-calling loop
   GET  /         the live system diagram
   GET  /console  the ask-and-inspect console
 """
@@ -24,20 +28,30 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__
 from .config import Settings
 from .embeddings import build_embedder
 from .events import EventBus, InstrumentedRetriever, LLMProxy, current_rid, new_rid
+from .context import fit_context
 from .ingest import ingest as run_ingest
+from .kb import DEFAULT, KnowledgeBase
 from .llm import OllamaChat
-from .pipeline import ChatModel, build_messages, cited_indices
+from .mcp_host import list_tools as mcp_list_tools
+from .mcp_host import run_agent
+from .mcp_server import BUILTIN_NAMES
+from .modelqueue import ModelQueue, QueueFull
+from .pipeline import SYSTEM_PROMPT, ChatModel, build_messages, cited_indices
 from .retrieval import Mode, Retriever
+from .simulate import SimConfig, Simulator, default_questions
 from .store import Hit, VectorStore
 from .trace import trace
 
@@ -56,12 +70,24 @@ class Switches(BaseModel):
     generate: bool = Field(True, description="Call the language model at all")
 
 
+class Turn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=12000)
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     k: int = Field(5, ge=1, le=20)
     mode: Mode = Mode.hybrid
     stream: bool = False
     switches: Switches = Field(default_factory=Switches)
+    collection: str = DEFAULT
+    history: list[Turn] = Field(default_factory=list, max_length=60,
+                                description="Earlier turns, oldest first, for follow-ups")
+    budget: int | None = Field(None, ge=256, le=32768,
+                               description="Context window to plan for (tokens). Default: num_ctx")
+    reserve: int = Field(512, ge=0, le=4096, description="Tokens kept free for the answer")
+    strategy: Literal["oldest", "passages", "none"] = "oldest"
 
     def effective_mode(self) -> Mode | None:
         """None means no retrieval at all."""
@@ -73,6 +99,41 @@ class AskRequest(BaseModel):
 
 class IngestRequest(BaseModel):
     force: bool = Field(False, description="Re-embed every file, even unchanged ones")
+    collection: str = DEFAULT
+
+
+class CollectionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class QueueConfig(BaseModel):
+    slots: int | None = Field(None, ge=1, le=16)
+    max_waiting: int | None = Field(None, ge=0, le=500)
+
+
+class SimRequest(BaseModel):
+    users: int = Field(6, ge=1, le=20)
+    per_user: int = Field(2, ge=1, le=5)
+    arrival: Literal["burst", "steady"] = "burst"
+    spacing_ms: int = Field(1500, ge=0, le=20000)
+    think_ms: int = Field(1000, ge=0, le=20000)
+    max_tokens: int = Field(120, ge=8, le=600)
+    collection: str = DEFAULT
+    questions: list[str] = Field(default_factory=list, max_length=50)
+
+
+class CustomTool(BaseModel):
+    name: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,47}$")
+    description: str = Field(min_length=1, max_length=800)
+    inputSchema: dict = Field(default_factory=lambda: {"type": "object", "properties": {}})
+    response: str = Field("", max_length=4000,
+                          description="What the tool returns; {arg} is replaced by that argument")
+
+
+class McpRun(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    tools: list[str] | None = Field(None, description="Tool names to offer; None offers all")
+    collection: str = DEFAULT
 
 
 class TraceRequest(BaseModel):
@@ -122,14 +183,32 @@ def create_app(
         embedder = build_embedder(s.embedder, s)
         store.check_embedder(embedder.name)
         retriever = Retriever(store, embedder)
-    llm = llm or OllamaChat(s.chat_model, s.ollama_url, s.num_ctx)
+    base_llm = llm or OllamaChat(s.chat_model, s.ollama_url, s.num_ctx)
+    base_retriever = retriever
     bus = EventBus()
-    retriever = InstrumentedRetriever(retriever, bus)
-    llm = LLMProxy(llm, bus, embedder=getattr(retriever.embedder, "_inner", None))
-    lock = threading.Lock()  # one SQLite connection: serialise retrieval
+    retriever = InstrumentedRetriever(base_retriever, bus)
+    llm = LLMProxy(base_llm, bus, embedder=base_retriever.embedder)
+    lock = threading.Lock()  # SQLite connections are shared: serialise retrieval and indexing
+    kb = KnowledgeBase(s.kb_dir, s.docs_dir, base_retriever.store)
+    plain: dict[str, Retriever] = {DEFAULT: base_retriever}
+    live: dict[str, Retriever] = {DEFAULT: retriever}
+    queue = ModelQueue(on_change=lambda st: bus.publish("queue", "state", rid="queue", **st))
+    custom_tools_path = s.db_path.parent / "mcp-tools.json"
+
+    def retriever_for(slug: str, instrumented: bool = True) -> Retriever:
+        if slug not in plain:
+            try:
+                store = kb.store(slug)
+            except KeyError:
+                raise HTTPException(404, f"No collection called '{slug}'") from None
+            plain[slug] = Retriever(store, base_retriever.embedder, base_retriever.candidates)
+            live[slug] = InstrumentedRetriever(plain[slug], bus)
+        return (live if instrumented else plain)[slug]
 
     app = FastAPI(title="pocketrag", version=__version__)
     app.state.bus = bus
+    app.state.queue = queue
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.middleware("http")
     async def access_log(request: Request, call_next):
@@ -141,6 +220,8 @@ def create_app(
             bus.publish("client", "start", rid=rid, path=path)
             bus.publish("api", "start", rid=rid, path=path)
         response = await call_next(request)
+        if path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache"  # always pick up a fresh deploy
         if path in TRACKED:
             response.headers["x-request-id"] = rid
             response.body_iterator = _report_when_sent(
@@ -158,10 +239,11 @@ def create_app(
         )
         return response
 
-    def retrieve(q: str, k: int, mode: Mode) -> list[Hit]:
+    def retrieve(q: str, k: int, mode: Mode, collection: str = DEFAULT) -> list[Hit]:
+        r = retriever_for(collection)
         try:
             with lock:
-                return retriever.search(q, k=k, mode=mode)
+                return r.search(q, k=k, mode=mode)
         except httpx.HTTPError as exc:
             raise HTTPException(503, f"Embedding backend unavailable: {exc}") from exc
 
@@ -204,9 +286,18 @@ def create_app(
         elif mode is Mode.keyword:
             bus.publish("embed", "skip",
                         reason="vector search is off, so the question isn't embedded")
-        hits = retrieve(req.question, req.k, mode) if mode else []
+        if sw.generate and queue.full():
+            raise HTTPException(429, "The model queue is full. Try again in a moment.")
+        rid = current_rid.get() or new_rid()
+        hits = retrieve(req.question, req.k, mode, req.collection) if mode else []
+        fit = fit_context(SYSTEM_PROMPT if sw.instructions else "",
+                          [t.model_dump() for t in req.history], hits, req.question,
+                          window=req.budget or s.num_ctx, reserve=req.reserve,
+                          strategy=req.strategy, context=sw.context)
+        bus.publish("context", "plan", collection=req.collection, **fit.report())
+        hits = fit.hits
         sources = [_source(i, h) for i, h in enumerate(hits, 1)]
-        messages = build_messages(req.question, hits, sw.instructions, sw.context)
+        messages = build_messages(req.question, hits, sw.instructions, sw.context, fit.history)
 
         def generate() -> Iterator[str]:
             if not sw.generate:
@@ -215,7 +306,8 @@ def create_app(
                 yield ("Generation is switched off, so no answer was written. "
                        "The passages retrieval found are listed under Sources.")
                 return
-            yield from llm.stream(messages)
+            with queue.slot(lambda st, **d: bus.publish("queue", st, rid=rid, **d)):
+                yield from llm.stream(messages)
 
         if req.stream:
 
@@ -226,7 +318,7 @@ def create_app(
                     for piece in generate():
                         text += piece
                         yield f"event: token\ndata: {json.dumps(piece)}\n\n"
-                except httpx.HTTPError as exc:
+                except (httpx.HTTPError, QueueFull) as exc:
                     yield f"event: error\ndata: {json.dumps(str(exc))}\n\n"
                     return
                 done = {"citations": cited_indices(text, len(hits))}
@@ -236,6 +328,8 @@ def create_app(
 
         try:
             text = "".join(generate())
+        except QueueFull as exc:
+            raise HTTPException(429, str(exc)) from exc
         except httpx.HTTPError as exc:
             raise HTTPException(503, f"LLM backend unavailable: {exc}") from exc
         return {"answer": text, "citations": cited_indices(text, len(hits)), "sources": sources}
@@ -264,8 +358,7 @@ def create_app(
 
     ingest_lock = threading.Lock()
 
-    @app.post("/ingest")
-    def ingest_endpoint(req: IngestRequest) -> dict:
+    def index_collection(slug: str, force: bool = False) -> dict:
         if not ingest_lock.acquire(blocking=False):
             raise HTTPException(409, "Indexing is already running")
         rid = new_rid()
@@ -274,14 +367,19 @@ def create_app(
             bus.publish(node, state, rid=rid, **data)
 
         try:
-            store = getattr(retriever.store, "_inner", retriever.store)
-            embedder = getattr(retriever.embedder, "_inner", retriever.embedder)
+            try:
+                col = kb.get(slug)
+            except KeyError:
+                raise HTTPException(404, f"No collection called '{slug}'") from None
+            store = kb.store(slug)
+            embedder = base_retriever.embedder
             start = time.perf_counter()
-            emit("ingest", "start", folder=str(s.docs_dir), force=req.force)
+            emit("ingest", "start", folder=str(col.files_dir), force=force, collection=slug,
+                 name=col.name)
             try:
                 with lock:  # searches wait while the index is rewritten
-                    report = run_ingest(s.docs_dir, store, embedder, s.chunk_words,
-                                        s.chunk_overlap, on_event=emit, force=req.force)
+                    report = run_ingest(col.files_dir, store, embedder, s.chunk_words,
+                                        s.chunk_overlap, on_event=emit, force=force)
                     total = store.count()
             except (httpx.HTTPError, OSError, SystemExit) as exc:
                 emit("ingest", "error", error=str(exc))
@@ -289,10 +387,190 @@ def create_app(
             body = {"rid": rid, "added": report.added, "unchanged": report.unchanged,
                     "removed": report.removed, "chunks": report.chunks, "total": total,
                     "ms": round((time.perf_counter() - start) * 1000, 1)}
-            emit("ingest", "end", **{k: v for k, v in body.items() if k != "rid"})
+            emit("ingest", "end", collection=slug,
+                 **{k: v for k, v in body.items() if k != "rid"})
             return body
         finally:
             ingest_lock.release()
+
+    @app.post("/ingest")
+    def ingest_endpoint(req: IngestRequest) -> dict:
+        return index_collection(req.collection, req.force)
+
+    # ---- knowledge base -------------------------------------------------------------
+    def kb_call(fn, *args):
+        try:
+            with lock:
+                return fn(*args)
+        except KeyError as exc:
+            raise HTTPException(404, f"Not found: {exc.args[0]}") from None
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+
+    def describe(col) -> dict:
+        files = kb.files(col.slug)
+        return {"slug": col.slug, "name": col.name, "builtin": col.builtin,
+                "created": col.created, "files": len(files),
+                "bytes": sum(f["bytes"] for f in files), "chunks": kb.store(col.slug).count()}
+
+    @app.get("/kb")
+    def kb_list() -> dict:
+        with lock:
+            return {"default": DEFAULT, "collections": [describe(c) for c in kb.all()]}
+
+    @app.post("/kb", status_code=201)
+    def kb_create(req: CollectionCreate) -> dict:
+        return kb_call(lambda: describe(kb.create(req.name)))
+
+    @app.delete("/kb/{slug}")
+    def kb_delete(slug: str) -> dict:
+        kb_call(kb.delete, slug)
+        plain.pop(slug, None)
+        live.pop(slug, None)
+        return {"deleted": slug}
+
+    @app.get("/kb/{slug}/files")
+    def kb_files(slug: str) -> dict:
+        return kb_call(lambda: {**describe(kb.get(slug)), "items": kb.files(slug)})
+
+    @app.get("/kb/{slug}/chunks")
+    def kb_chunks(slug: str, source: str) -> dict:
+        return {"source": source, "chunks": kb_call(kb.chunks, slug, source)}
+
+    @app.post("/kb/{slug}/files", status_code=201)
+    async def kb_upload(slug: str, name: str, request: Request) -> dict:
+        data = await request.body()
+        saved = await run_in_threadpool(kb_call, kb.save, slug, name, data)
+        report = await run_in_threadpool(index_collection, slug)
+        return {"saved": saved, "index": report}
+
+    @app.delete("/kb/{slug}/files/{name}")
+    def kb_remove(slug: str, name: str) -> dict:
+        kb_call(kb.remove, slug, name)
+        return {"removed": name, "index": index_collection(slug)}
+
+    # ---- model queue and simulated users ---------------------------------------------
+    @app.get("/queue")
+    def queue_state() -> dict:
+        return queue.state()
+
+    @app.post("/queue")
+    def queue_config(cfg: QueueConfig) -> dict:
+        return queue.configure(cfg.slots, cfg.max_waiting)
+
+    def sim_request(user: int, question: str, cfg: SimConfig, stop: threading.Event) -> None:
+        """One simulated request: the real retrieval, queue and model, minus the token events."""
+        rid, t0 = new_rid(), time.perf_counter()
+        ms = lambda: round((time.perf_counter() - t0) * 1000, 1)  # noqa: E731
+
+        def pub(state: str, **d) -> None:
+            bus.publish("sim", state, rid=rid, user=user, at=ms(), **d)
+
+        pub("arrive", question=question[:160])
+        try:
+            r = retriever_for(cfg.collection, instrumented=False)
+            pub("retrieve")
+            with lock:
+                pub("retrieving")
+                hits = r.search(question, k=5, mode=Mode.hybrid)
+            pub("retrieved")
+            messages = build_messages(question, hits)
+            names = {"wait": "queued", "admit": "admitted", "reject": "rejected"}
+            with queue.slot(lambda st, **d: st in names and pub(names[st], **d)):
+                first, n = None, 0
+                detailed = getattr(base_llm, "stream_detailed", None)
+                items = (detailed(messages, top=0, max_tokens=cfg.max_tokens) if detailed
+                         else ({"text": x} for x in base_llm.stream(messages)))
+                usage: dict = {}
+                for item in items:
+                    if stop.is_set():
+                        break
+                    if item.get("usage"):
+                        usage = item["usage"]
+                    if not item.get("text"):
+                        continue
+                    if first is None:
+                        first = ms()
+                        pub("first_token")
+                    n += 1
+                pub("done", tokens=usage.get("answer_tokens") or n, stopped=stop.is_set())
+        except QueueFull:
+            pass  # already reported as "rejected"
+        except Exception as exc:  # noqa: BLE001 - one user's failure shouldn't stop the run
+            pub("error", error=f"{type(exc).__name__}: {exc}"[:300])
+
+    sim = Simulator(sim_request, bus.publish)
+
+    @app.get("/sim")
+    def sim_state() -> dict:
+        return {**sim.state(), "queue": queue.state(), "questions": default_questions()}
+
+    @app.post("/sim/start")
+    def sim_start(req: SimRequest) -> dict:
+        retriever_for(req.collection, instrumented=False)  # 404 early for an unknown name
+        try:
+            run = sim.start(SimConfig(**req.model_dump()))
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from None
+        return {"run": run}
+
+    @app.post("/sim/stop")
+    def sim_stop() -> dict:
+        sim.stop()
+        return sim.state()
+
+    # ---- MCP lab ---------------------------------------------------------------------
+    def mcp_env(collection: str = DEFAULT) -> dict[str, str]:
+        try:
+            db = kb.get(collection).db_path
+        except KeyError:
+            raise HTTPException(404, f"No collection called '{collection}'") from None
+        return {"POCKETRAG_MCP_TOOLS": str(custom_tools_path), "POCKETRAG_MCP_DB": str(db)}
+
+    def read_custom() -> list[dict]:
+        try:
+            return json.loads(custom_tools_path.read_text())
+        except (OSError, ValueError):
+            return []
+
+    @app.get("/mcp/tools")
+    def mcp_tools() -> dict:
+        try:
+            tools = mcp_list_tools(mcp_env())
+        except (OSError, RuntimeError, KeyError, ValueError) as exc:
+            raise HTTPException(503, f"The MCP server didn't start: {exc}") from None
+        custom = {t["name"] for t in read_custom()}
+        return {"tools": [{**t, "custom": t["name"] in custom} for t in tools],
+                "custom": read_custom()}
+
+    @app.put("/mcp/custom")
+    def mcp_custom(tools: list[CustomTool]) -> dict:
+        names = [t.name for t in tools]
+        clash = sorted(set(names) & BUILTIN_NAMES)
+        if clash:
+            raise HTTPException(400, f"{', '.join(clash)} is a built-in tool name")
+        if len(set(names)) != len(names):
+            raise HTTPException(400, "Two custom tools have the same name")
+        for t in tools:
+            if t.inputSchema.get("type") != "object":
+                raise HTTPException(400, f"{t.name}: the input schema must be a JSON object "
+                                         'schema ({"type": "object", ...})')
+        custom_tools_path.parent.mkdir(parents=True, exist_ok=True)
+        custom_tools_path.write_text(json.dumps([t.model_dump() for t in tools], indent=2))
+        return {"custom": read_custom()}
+
+    @app.post("/mcp/run")
+    def mcp_run(req: McpRun) -> StreamingResponse:
+        env = mcp_env(req.collection)
+
+        def lines() -> Iterator[str]:
+            for ev in run_agent(req.question, ollama_url=s.ollama_url, model=s.chat_model,
+                                enabled=req.tools, env=env):
+                yield json.dumps(ev) + "\n"
+
+        return StreamingResponse(lines(), media_type="application/x-ndjson")
 
     @app.get("/", include_in_schema=False)
     def diagram() -> FileResponse:
@@ -330,7 +608,8 @@ def create_app(
                     "python": platform.python_version(), "pid": os.getpid()},
             "ollama": {"url": s.ollama_url, "host": url.host, "port": url.port,
                        "chat_model": s.chat_model, "embedder": retriever.embedder.name},
-            "store": {"path": str(s.db_path), "chunks": retriever.store.count()},
+            "store": {"path": str(s.db_path), "chunks": retriever.store.count(),
+                      "kb": str(s.kb_dir)},
             "docs": {"path": str(s.docs_dir)},
         }
 

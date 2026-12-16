@@ -33,7 +33,8 @@ class OllamaChat:
         return name.startswith(families) and "instruct" not in name
 
     def _payload(
-        self, messages: list[dict], stream: bool, fmt: str | None, top: int = 0
+        self, messages: list[dict], stream: bool, fmt: str | None, top: int = 0,
+        max_tokens: int | None = None,
     ) -> dict:
         payload: dict = {
             "model": self.model,
@@ -47,6 +48,8 @@ class OllamaChat:
             payload["think"] = False
         if fmt:
             payload["format"] = fmt
+        if max_tokens:
+            payload["options"]["num_predict"] = max_tokens
         if top:  # per-token probabilities and the top alternatives (Ollama 0.12+)
             payload["logprobs"] = True
             payload["top_logprobs"] = top
@@ -54,15 +57,19 @@ class OllamaChat:
 
     def stream(self, messages: list[dict]) -> Iterator[str]:
         for piece in self.stream_detailed(messages, top=0):
-            yield piece["text"]
+            if piece["text"]:
+                yield piece["text"]
 
-    def stream_detailed(self, messages: list[dict], top: int = 3) -> Iterator[dict]:
+    def stream_detailed(
+        self, messages: list[dict], top: int = 3, max_tokens: int | None = None
+    ) -> Iterator[dict]:
         """Yield {"text", "p", "alts"}: each piece with its probability and the runner-up tokens.
 
-        p and alts are None/[] when the server doesn't report probabilities.
+        p and alts are None/[] when the server doesn't report probabilities. The last item has
+        empty text and a "usage" dict: Ollama's real token counts and timings for the call.
         """
         with self._client.stream(
-            "POST", "/api/chat", json=self._payload(messages, True, None, top)
+            "POST", "/api/chat", json=self._payload(messages, True, None, top, max_tokens)
         ) as resp:
             if resp.status_code == 404:
                 raise RuntimeError(f"Model '{self.model}' not found. Run: ollama pull {self.model}")
@@ -72,6 +79,11 @@ class OllamaChat:
                     continue
                 chunk = json.loads(line)
                 piece = chunk.get("message", {}).get("content", "")
+                if chunk.get("done"):
+                    if piece:
+                        yield {"text": piece, "p": None, "alts": []}
+                    yield {"text": "", "p": None, "alts": [], "usage": _usage(chunk)}
+                    continue
                 if not piece:
                     continue
                 lps = chunk.get("logprobs") or []
@@ -87,6 +99,15 @@ class OllamaChat:
         resp = self._client.post("/api/chat", json=self._payload(messages, False, fmt))
         resp.raise_for_status()
         return resp.json()["message"]["content"]
+
+
+def _usage(chunk: dict) -> dict:
+    ms = lambda ns: round(ns / 1e6, 1) if ns else None  # noqa: E731
+    return {"prompt_tokens": chunk.get("prompt_eval_count"),
+            "answer_tokens": chunk.get("eval_count"),
+            "load_ms": ms(chunk.get("load_duration")),
+            "prompt_ms": ms(chunk.get("prompt_eval_duration")),
+            "eval_ms": ms(chunk.get("eval_duration"))}
 
 
 def _prob(logprob: float | None) -> float | None:

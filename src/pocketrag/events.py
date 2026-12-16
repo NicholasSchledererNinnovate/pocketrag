@@ -48,7 +48,7 @@ def new_rid() -> str:
 class EventBus:
     """Fan out events to any number of SSE subscribers. Safe to publish from worker threads."""
 
-    def __init__(self, maxsize: int = 500) -> None:
+    def __init__(self, maxsize: int = 5000) -> None:
         self._subs: set[tuple[asyncio.AbstractEventLoop, asyncio.Queue]] = set()
         self._maxsize = maxsize
 
@@ -162,13 +162,17 @@ class LLMProxy(_Proxy):
         bus.publish("generate", "start", model=getattr(self._inner, "model", ""),
                     passages=[{"n": p.n, "source": p.source, "section": p.section}
                               for p in passages])
-        pieces, first = 0, None
+        pieces, first, usage = 0, None, {}
         detailed = getattr(self._inner, "stream_detailed", None)
         source = (detailed(messages) if detailed
                   else ({"text": x} for x in self._inner.stream(messages)))
         try:
             for item in source:
+                if item.get("usage"):
+                    usage = item["usage"]
                 piece = item["text"]
+                if not piece:
+                    continue
                 if first is None:
                     first = round((time.perf_counter() - t) * 1000, 1)
                     bus.publish("generate", "first_token", ms=first)
@@ -184,7 +188,7 @@ class LLMProxy(_Proxy):
             bus.publish("generate", "error", ms=round((time.perf_counter() - t) * 1000, 1))
             raise
         ms = round((time.perf_counter() - t) * 1000, 1)
-        bus.publish("generate", "end", ms=ms, ttft_ms=first, pieces=pieces)
+        bus.publish("generate", "end", ms=ms, ttft_ms=first, pieces=pieces, **usage)
         bus.publish("answer", "start")
         bus.publish("answer", "end", ms=0.0, pieces=pieces)
 

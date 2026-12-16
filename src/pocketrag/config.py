@@ -34,3 +34,8 @@ class Settings:
     chunk_overlap: int = field(default_factory=lambda: int(_env("CHUNK_OVERLAP", "40")))
     # Context window to request from Ollama; its default is small on many versions.
     num_ctx: int = field(default_factory=lambda: int(_env("NUM_CTX", "8192")))
+
+    @property
+    def kb_dir(self) -> Path:
+        """Uploaded collections (knowledge base). Next to the index, so on the same volume."""
+        return Path(_env("KB", str(self.db_path.parent / "kb")))

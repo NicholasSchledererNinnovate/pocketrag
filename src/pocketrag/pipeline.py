@@ -35,10 +35,16 @@ def format_context(hits: list[Hit]) -> str:
 
 
 def build_messages(
-    question: str, hits: list[Hit], instructions: bool = True, context: bool = True
+    question: str, hits: list[Hit], instructions: bool = True, context: bool = True,
+    history: list[dict] | None = None,
 ) -> list[dict]:
-    """The prompt. `instructions` and `context` exist so the lab can switch each part off."""
+    """The prompt. `instructions` and `context` exist so the lab can switch each part off.
+
+    `history` is the earlier conversation (alternating user / assistant messages). It sits
+    between the instructions and the new question, so the model can resolve "it" and "that".
+    """
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] if instructions else []
+    messages += [{"role": m["role"], "content": m["content"]} for m in history or []]
     if context:
         user = f"Context:\n\n{format_context(hits)}\n\nQuestion: {question}"
     else:
