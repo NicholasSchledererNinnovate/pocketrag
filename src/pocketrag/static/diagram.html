@@ -319,6 +319,36 @@ pre.raw{margin:0;overflow-wrap:anywhere;max-height:160px;overflow:auto;white-spa
 .swsum button{all:unset;cursor:pointer;color:var(--app-ink);text-decoration:underline;text-underline-offset:2px}
 .skipnote{font-size:12px;color:var(--muted);border:1px dashed var(--hair-2);border-radius:8px;padding:8px 10px}
 
+/* final prompt */
+.pq{--pc:var(--app)} .psys{--pc:#9aa0ab} .pglue{--pc:#c9c5bb}
+.pp1{--pc:#5fa37e} .pp2{--pc:#dc9a6c} .pp3{--pc:#9b86d4} .pp4{--pc:#4fa8b0} .pp5{--pc:#d58aa6} .pp6{--pc:#b5a14f} .pp7{--pc:#7f9a5a} .pp8{--pc:#c07a5a}
+.fpwrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}
+.fptext{margin:0;max-height:520px;overflow:auto;white-space:pre-wrap;font:11.5px/1.65 "IBM Plex Mono",monospace;background:var(--paper);
+  border:1px solid var(--hair);border-radius:10px;padding:12px 14px}
+.seg{border-radius:4px;padding:1px 0;background:color-mix(in srgb,var(--pc) 13%,transparent);box-shadow:inset 3px 0 0 var(--pc);
+  transition:background var(--dur-tint) var(--ease-out-soft)}
+.seg.pglue{background:none;box-shadow:none;color:var(--muted)}
+.seg:hover,.seg.hov{background:color-mix(in srgb,var(--pc) 30%,transparent)}
+.seg.sel{background:color-mix(in srgb,var(--pc) 34%,transparent);outline:1.5px solid var(--pc)}
+.seg .role{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--pc);font-weight:500}
+.fpside{position:sticky;top:12px;display:grid;gap:12px}
+.fplegend{display:grid;gap:5px;font-size:12px;margin:0;padding:0;list-style:none}
+.fplegend li{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;padding:3px 6px;border-radius:6px;cursor:default;
+  transition:background var(--dur-tint) var(--ease-out-soft)}
+.fplegend li:hover,.fplegend li.hov{background:color-mix(in srgb,var(--pc) 14%,transparent)}
+.fplegend i{width:10px;height:10px;border-radius:3px;background:var(--pc)}
+.fplegend span:last-child{font:10.5px "IBM Plex Mono",monospace;color:var(--muted)}
+.fpbar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:1px}
+.fpbar i{background:var(--pc);display:block}
+.fpinfo{border:1px solid var(--hair);border-radius:10px;padding:10px 12px;background:var(--card);font-size:12px;display:grid;gap:6px;min-height:120px}
+.fpinfo h6{margin:0;font-size:12.5px;font-weight:500;display:flex;gap:6px;align-items:center}
+.fpinfo h6 i{width:10px;height:10px;border-radius:3px;background:var(--pc)}
+.fpinfo dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:11.5px}
+.fpinfo dt{color:var(--muted)}
+.hov{outline:1.5px solid var(--pc,var(--ink));outline-offset:1px;border-radius:4px}
+.ctxpanel{width:auto;padding:14px 16px 16px 28px;animation:none}
+@media (max-width:1100px){.fpwrap{grid-template-columns:1fr}.fpside{position:static}}
+
 /* tracing a passage */
 .sel{background:var(--t);border-radius:6px;box-shadow:0 0 0 3px var(--t)}
 table.rrf tr.sel td{background:var(--t)}
@@ -372,6 +402,7 @@ footer a:focus-visible{outline:2px solid var(--app);outline-offset:3px;border-ra
   <section class="layer" data-layer="indexing"></section>
   <section class="layer" data-layer="interface"></section>
   <section class="layer" data-layer="retrieval"></section>
+  <section class="layer" data-layer="assembly"></section>
   <section class="layer" data-layer="generation"></section>
 </div>
 
@@ -434,7 +465,7 @@ const NODES = {
   vector:   {layer: 'retrieval',  cls: 'idx', title: 'Vector search',  sub: 'cosine · SQLite'},
   keyword:  {layer: 'retrieval',  cls: 'idx', title: 'Keyword search', sub: 'BM25 · SQLite FTS5'},
   fusion:   {layer: 'retrieval',  cls: 'idx', title: 'Fusion',         sub: 'reciprocal rank · top k'},
-  prompt:   {layer: 'generation', cls: 'app', title: 'Prompt',         sub: 'question + passages'},
+  prompt:   {layer: 'assembly',   cls: 'app', title: 'Final prompt',   sub: 'instructions + passages + question'},
   generate: {layer: 'generation', cls: 'mdl', title: 'Generate',       sub: 'qwen3 4B · Apple GPU'},
   answer:   {layer: 'generation', cls: 'app', title: 'Answer',         sub: 'cited · streamed'},
 };
@@ -520,8 +551,8 @@ function aboutHTML(id){
 const swBtn = k => `<button type="button" class="sw" role="switch" aria-checked="${sw[k]}" data-sw="${k}" title="${SWITCHES[k].label}: ${sw[k] ? 'on' : 'off'}"></button>`;
 
 const saved = JSON.parse(localStorage.getItem('aa.expanded') || 'null');
-const expanded = Object.assign({infra: true, indexing: false, interface: false, retrieval: true, generation: false}, saved || {});
-const LAYERS = ['infra', 'indexing', 'interface', 'retrieval', 'generation'];
+const expanded = Object.assign({assembly: true, infra: true, indexing: false, interface: false, retrieval: true, generation: false}, saved || {});
+const LAYERS = ['infra', 'indexing', 'interface', 'retrieval', 'assembly', 'generation'];
 
 // Which box shows a step: expanded retrieval folds vector + keyword into one "Retrieve" stage.
 const boxOf = n => {
@@ -571,7 +602,7 @@ function swSummary(){
 function renderLayer(layer){
   const sec = document.querySelector(`[data-layer="${layer}"]`);
   const open = expanded[layer];
-  const label = {infra: 'Infrastructure: where each part runs', indexing: 'Indexing', interface: 'Interface', retrieval: 'Retrieval', generation: 'Generation'}[layer];
+  const label = {assembly: 'Prompt assembly', infra: 'Infrastructure: where each part runs', indexing: 'Indexing', interface: 'Interface', retrieval: 'Retrieval', generation: 'Generation'}[layer];
   let body;
   if (layer === 'infra'){
     body = open ? infraHTML() : `<div class="infra-sum">${['browser','api','ollama','volume','docs'].map(k => `<span class="loc l-${k}">${LOC[k]}</span>`).join('<span>·</span>')}</div>`;
@@ -592,10 +623,14 @@ function renderLayer(layer){
            <div class="c1">${nodeHTML('embed', 2)}</div>
            <div class="c1">${nodeHTML('vector', 3)}</div><div class="c2">${nodeHTML('keyword', 4)}</div>
            <div class="span">${nodeHTML('fusion', 5)}</div></div>`;
+  } else if (layer === 'assembly'){
+    body = open ? `<div class="stages">${stage('prompt', 6)}</div>` : `<div class="rows"><div class="row">${nodeHTML('prompt', 6)}</div></div>`;
   } else {
     body = open
-      ? `<div class="genview">${stage('prompt', 6)}${stage('generate', 7)}<div class="ans">${stage('answer', 8)}</div></div>`
-      : `<div class="rows"><div class="row">${nodeHTML('prompt', 6)}</div><div class="row">${nodeHTML('generate', 7)}</div><div class="row">${nodeHTML('answer', 8)}</div></div>`;
+      ? `<div class="genview"><div class="node stage app ctxpanel"><div class="t"><span>Context the model can draw on</span></div>
+           <div class="s">live: which passage each part of the answer uses</div><div class="detail" data-detail="ctx">${detail('ctx')}</div></div>
+         ${stage('generate', 7)}<div class="ans">${stage('answer', 8)}</div></div>`
+      : `<div class="rows"><div class="row">${nodeHTML('generate', 7)}</div><div class="row">${nodeHTML('answer', 8)}</div></div>`;
   }
   sec.innerHTML = `<div class="lhead"><span class="ltitle">${label}</span>
       <button class="ltog" type="button" aria-expanded="${open}">${open ? 'Collapse' : 'Expand'}${chevron}</button></div>${body}`;
@@ -616,7 +651,7 @@ const STAGES = {
   embed:    {cls: 'mdl', title: '1 · Embed',   sub: 'question → 768 numbers'},
   retrieve: {cls: 'idx', title: '2 · Retrieve',sub: 'two searches, 30 candidates each'},
   fusion:   {cls: 'idx', title: '3 · Rerank',  sub: 'fuse the lists · build the prompt'},
-  prompt:   {cls: 'app', title: 'Context in the prompt', sub: 'the passages the model can draw on'},
+  prompt:   {cls: 'app', title: '4 · Final prompt', sub: 'exactly what the model reads · colour = where each part came from'},
   generate: {cls: 'mdl', title: 'Generate · token by token', sub: 'qwen3 4B · each piece, its confidence and its sources'},
   answer:   {cls: 'app', title: 'Answer',      sub: 'streamed back with citations'},
 };
@@ -718,6 +753,85 @@ function hitsList(top, cls){
       <span class="bar"><i style="width:${Math.max(4, Math.abs(h.score) / max * 100)}%;animation-delay:${i * 24}ms"></i></span></li>`).join('') + `</ol>`;
 }
 
+// ---- the final prompt, split by where each part came from --------------------------
+function promptSegments(messages){
+  const segs = [];
+  const HEAD = /^\[(\d+)\] source: (.*?) \| section: (.*)$/gm;
+  for (const m of messages){
+    if (m.role === 'system'){ segs.push({kind: 'sys', role: 'system', text: m.content}); continue; }
+    const c = m.content, heads = [...c.matchAll(HEAD)];
+    const qi = c.lastIndexOf('\n\nQuestion: ');
+    if (!heads.length){
+      if (qi >= 0){ segs.push({kind: 'glue', role: m.role, text: c.slice(0, qi + 12)}); segs.push({kind: 'q', text: c.slice(qi + 12)}); }
+      else segs.push({kind: 'q', role: m.role, text: c});
+      continue;
+    }
+    segs.push({kind: 'glue', role: m.role, text: c.slice(0, heads[0].index)});
+    heads.forEach((h, i) => {
+      const end = i + 1 < heads.length ? heads[i + 1].index : (qi >= 0 ? qi : c.length);
+      segs.push({kind: 'p', n: +h[1], source: h[2], section: h[3], text: c.slice(h.index, end)});
+    });
+    if (qi >= 0){ segs.push({kind: 'glue', text: c.slice(qi, qi + 12)}); segs.push({kind: 'q', text: c.slice(qi + 12)}); }
+  }
+  return segs;
+}
+const segCls = sg => sg.kind === 'p' ? 'pp' + (((sg.n - 1) % 8) + 1) : {sys: 'psys', q: 'pq', glue: 'pglue'}[sg.kind];
+function finalPrompt(){
+  const p = data.prompt;
+  if (data.prompt?.skipped) return skipNote(data.prompt.skipped);
+  if (!p?.messages) return wait(data.fusion ? 'Building…' : 'Built once the passages are ranked: instructions, then the top passages, then your question.');
+  const segs = promptSegments(p.messages);
+  const total = segs.reduce((a, sg) => a + sg.text.length, 0) || 1;
+  const parts = new Map();
+  segs.forEach(sg => { const k = segCls(sg); const e = parts.get(k) || {cls: k, sg, chars: 0}; e.chars += sg.text.length; parts.set(k, e); });
+  const label = e => e.sg.kind === 'sys' ? 'Instructions (system prompt)' : e.sg.kind === 'q' ? 'Your question' : e.sg.kind === 'glue' ? 'Glue text (labels)' : `[${e.sg.n}] ${e.sg.section || e.sg.source}`;
+  const selN = selected?.rid === currentRid ? selected.n : null;
+  const text = segs.map((sg, i) => `<span class="seg ${segCls(sg)}${sg.kind === 'p' && sg.n === selN ? ' sel' : ''}" data-seg="${i}"${sg.n ? ` data-pn="${sg.n}"` : ''}>${sg.role ? `<span class="role">${esc(sg.role)}</span>\n` : ''}${esc(sg.text)}</span>`).join('');
+  fpSegs = segs;
+  return `<p class="muted">The model never sees the searches, the scores or the documents: only this text, ~${p.approx_tokens} tokens (${p.chars.toLocaleString()} characters). Hover any part to see where it came from.</p>
+    <div class="fpwrap"><pre class="fptext">${text}</pre>
+      <div class="fpside">
+        <div><h4>Make-up</h4><div class="fpbar">${[...parts.values()].map(e => `<i class="${e.cls}" style="flex:${e.chars}" title="${esc(label(e))}"></i>`).join('')}</div></div>
+        <ul class="fplegend">${[...parts.values()].map(e => `<li class="${e.cls}" data-legend="${e.cls}"${e.sg.n ? ` data-pn="${e.sg.n}"` : ''}><i></i><span>${esc(label(e))}</span><span>${Math.round(e.chars / total * 100)}%</span></li>`).join('')}</ul>
+        <div class="fpinfo" id="fpinfo"><p class="muted">Hover the prompt or the legend.</p></div>
+      </div></div>`;
+}
+let fpSegs = [];
+function segInfo(sg){
+  const d = data, cls = segCls(sg);
+  if (sg.kind === 'sys') return `<h6 class="${cls}"><i></i>Instructions</h6><p>A fixed system prompt, the same for every question: answer only from the passages, cite them as [n], and say "I don't know" otherwise.</p>
+    <dl><dt>From</dt><dd><code>pipeline.py · SYSTEM_PROMPT</code></dd><dt>Effect</dt><dd>Switch it off on this node and the citations disappear.</dd></dl>`;
+  if (sg.kind === 'q'){
+    const terms = (d.keyword?.query || '').match(/"([^"]+)"/g)?.map(t => t.slice(1, -1)).join(', ');
+    return `<h6 class="${cls}"><i></i>Your question</h6><p>Typed in the chat and placed last, so it's the freshest thing the model reads before answering.</p>
+      <dl><dt>From</dt><dd>the chat box → <code>/ask</code></dd>${d.embed?.dims ? `<dt>Also</dt><dd>embedded into ${d.embed.dims} numbers for vector search</dd>` : ''}${terms ? `<dt>Keywords</dt><dd>${esc(terms)}</dd>` : ''}</dl>`;
+  }
+  if (sg.kind === 'glue') return `<h6 class="${cls}"><i></i>Glue text</h6><p>Labels the code adds so the model can tell the parts apart: "Context:", the [n] source | section headers' framing, and "Question:".</p><dl><dt>From</dt><dd><code>pipeline.py · build_messages()</code></dd></dl>`;
+  const f = d.fusion?.final?.[sg.n - 1] || {}, vh = d.vector?.top?.find(h => h.id === f.id), kh = d.keyword?.top?.find(h => h.id === f.id);
+  const gp = gen.passages.find(x => x.n === sg.n);
+  const used = gp ? [gp.cites ? `cited ${gp.cites}×` : '', gp.copied ? `${gp.copied} copied phrases` : ''].filter(Boolean).join(', ') : '';
+  return `<h6 class="${cls}"><i></i>Passage [${sg.n}]</h6><p>${esc(sg.section || '')}</p>
+    <dl><dt>File</dt><dd>${esc(sg.source)}</dd>${f.id ? `<dt>Chunk</dt><dd>${esc(f.id)}</dd>` : ''}
+      <dt>Vector</dt><dd>${f.vector_rank ? '#' + f.vector_rank + (vh ? ` · cosine ${vh.score.toFixed(3)}` : '') : 'not found'}</dd>
+      <dt>Keyword</dt><dd>${f.keyword_rank ? '#' + f.keyword_rank + (kh ? ` · BM25 ${kh.score.toFixed(2)}` : '') : 'not found'}</dd>
+      ${f.score != null ? `<dt>Fusion</dt><dd>${f.score.toFixed(4)} → position ${sg.n}</dd>` : ''}
+      <dt>Size</dt><dd>${sg.text.split(/\s+/).length} words</dd>
+      ${gen.toks.length ? `<dt>Answer</dt><dd>${used || 'not visibly used'}</dd>` : ''}</dl>`;
+}
+function hoverSeg(sg, on){
+  document.querySelectorAll('.hov').forEach(e => e.classList.remove('hov'));
+  if (!on || !sg) return;
+  const cls = segCls(sg);
+  document.querySelectorAll(sg.n ? `[data-pn="${sg.n}"]` : `.seg.${cls}, .fplegend li.${cls}`).forEach(e => { if (!e.matches('.seg') || e.matches('.' + cls)) e.classList.add('hov'); });
+  const info = $('fpinfo'); if (info) info.innerHTML = segInfo(sg);
+}
+document.addEventListener('mouseover', e => {
+  const s1 = e.target.closest?.('.seg'), lg = e.target.closest?.('.fplegend li');
+  if (s1) hoverSeg(fpSegs[+s1.dataset.seg], true);
+  else if (lg) hoverSeg(fpSegs.find(sg => segCls(sg) === lg.dataset.legend), true);
+});
+document.addEventListener('mouseout', e => { if (e.target.closest?.('.fptext, .fplegend') && !e.relatedTarget?.closest?.('.fptext, .fplegend')) hoverSeg(null, false); });
+
 const skipNote = r => `<p class="skipnote">Switched off for this question: ${esc(r)}.</p>`;
 function detail(id){
   const d = data;
@@ -789,21 +903,16 @@ function detail(id){
     const rows = f.final.map((r, i) => {
       const rv = r.vector_rank, rk = r.keyword_rank;
       const sel = selected?.rid === currentRid && selected.id === r.id ? 'sel' : '';
-      return `<tr class="${sel}"><td>${i + 1}</td><td title="${esc(r.source)} · ${esc(r.section)}">${esc(r.section || r.source)}</td>
+      return `<tr class="${sel} pp${i + 1}" data-pn="${i + 1}"><td>${i + 1}</td><td title="${esc(r.source)} · ${esc(r.section)}">${esc(r.section || r.source)}</td>
         <td class="${rv ? 'hi' : ''}">${rv ?? '–'}</td><td class="${rk ? 'hi' : ''}">${rk ?? '–'}</td><td>${r.score.toFixed(4)}</td></tr>`;
     }).join('');
-    let prompt = p?.messages ? p.messages.map(m => `<span class="role">${esc(m.role)}</span>\n${esc(m.content)}`).join('\n\n') : '';
-    if (selected?.rid === currentRid) prompt = prompt.replace(new RegExp(`(\\[${selected.n}\\] source:[^\\n]*\\n[^\\n]*)`), '<mark>$1</mark>');
     return `<div><h4>Fusion</h4><p class="formula">score = Σ 1 / (${f.c} + rank)</p>
         <table class="rrf"><thead><tr><th>#</th><th>Passage</th><th>Vec</th><th>Key</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>
-        <p class="muted">Passages high in both lists win. The top ${f.k} go to the model.</p></div>
-      <div><h4>Final prompt${p ? ' · ~' + p.approx_tokens + ' tokens' : ''}</h4>
-        ${p ? `<pre class="prompt">${prompt}</pre>` : wait('Building…')}</div>`;
+        <p class="muted">Passages high in both lists win. The top ${f.k} go into the final prompt, in this order, as [1] to [${f.k}].</p></div>`;
   }
-  case 'prompt': {
-    const p = d.prompt;
-    if (!expanded.generation) return p ? `<dl class="kv"><dt>Size</dt><dd>${p.chars} chars · ~${p.approx_tokens} tokens</dd><dt>Passages</dt><dd>${d.fusion?.k ?? '–'}</dd></dl>` : wait('Waiting for retrieval.');
-    if (!gen.passages.length) return wait(p ? 'Waiting for the model…' : 'Waiting for retrieval.');
+  case 'prompt': return finalPrompt();
+  case 'ctx': {
+    if (!gen.passages.length) return wait(d.prompt ? 'Waiting for the model…' : 'Waiting for retrieval.');
     return `<p class="muted">~${p?.approx_tokens ?? '…'} tokens: a fixed instruction, these passages, then the question.</p>
       <ol class="ctxlist">${gen.passages.map(ctxItem).join('')}</ol>
       <p class="muted">The bar compares how close in meaning the sentence just written is to each passage (longest = closest).</p>`;
@@ -890,7 +999,7 @@ function ctxItem(p){
   const sims = gen.passages.map(x => x.sim).filter(x => x != null);
   const lo = Math.min(...sims), hi = Math.max(...sims);
   const w = p.sim == null ? 0 : hi > lo ? 0.15 + 0.85 * (p.sim - lo) / (hi - lo) : 1;
-  return `<li class="${hot ? 'hot' : ''}" data-pn="${p.n}"><div class="h"><b>[${p.n}]</b><span title="${esc(p.section)}">${esc(p.section || p.source)}</span></div>
+  return `<li class="${hot ? 'hot' : ''} pp${((p.n - 1) % 8) + 1}" data-pn="${p.n}"><div class="h"><b>[${p.n}]</b><span title="${esc(p.section)}">${esc(p.section || p.source)}</span></div>
     <div class="m">${esc(p.source)}${p.cites ? ` · cited ${p.cites}×` : ''}${p.copied ? ` · ${p.copied} copied` : ''}${p.sim != null ? ` · ${p.sim.toFixed(2)}` : ''}</div>
     <div class="bar"><i style="transform:scaleX(${w})"></i></div></li>`;
 }
@@ -1070,8 +1179,8 @@ function setMs(node, ms, err){
   m.textContent = err ? 'error' : fmt(ms); m.classList.add('shown');
 }
 
-const DETAIL_OF = {client: ['client'], api: ['api'], embed: ['embed', 'client'], vector: ['retrieve'], keyword: ['retrieve'],
-  fusion: ['fusion'], prompt: ['fusion', 'prompt'], generate: ['generate', 'prompt'], answer: ['answer', 'client']};
+const DETAIL_OF = {client: ['client'], api: ['api'], embed: ['embed', 'client', 'prompt'], vector: ['retrieve'], keyword: ['retrieve', 'prompt'],
+  fusion: ['fusion'], prompt: ['prompt'], generate: ['generate', 'ctx'], answer: ['answer', 'client', 'prompt']};
 
 const INDEX_BOXES = new Set(['source', 'extract', 'chunk', 'embed_docs', 'store', 'files', 'vecstore']);
 const INDEX_NODES = new Set(['ingest', 'source', 'extract', 'chunk', 'embed_docs', 'store']);
@@ -1283,12 +1392,15 @@ function traceCitation(rid, n){
   selected = f ? {rid, id: f.id, n} : null;
   if (!expanded.retrieval){ expanded.retrieval = true; localStorage.setItem('aa.expanded', JSON.stringify(expanded)); renderAll(); }
   else ['retrieve', 'fusion'].forEach(refreshDetail);
+  if (!expanded.assembly){ expanded.assembly = true; localStorage.setItem('aa.expanded', JSON.stringify(expanded)); renderAll(); }
+  else refreshDetail('prompt');
   $('lineage').innerHTML = lineage(rid, n);
   setTab('trace');
-  const fb = boxEl('fusion');
+  const fb = boxEl('prompt');
   if (fb){ fb.scrollIntoView({block: 'start', behavior: reduce ? 'auto' : 'smooth'});
-    const m = fb.querySelector('mark'); const pre = fb.querySelector('pre.prompt');
-    if (m && pre) pre.scrollTop = m.offsetTop - pre.offsetTop - 12; }
+    const m = fb.querySelector('.seg.sel'), pre = fb.querySelector('.fptext');
+    if (m && pre) pre.scrollTop = m.offsetTop - pre.offsetTop - 12;
+    if (m) hoverSeg(fpSegs[+m.dataset.seg], true); }
 }
 function setTab(t){
   for (const x of ['chat', 'trace']){
