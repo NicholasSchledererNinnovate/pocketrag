@@ -16,8 +16,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e '.[dev,server]'
-      - run: ruff check src tests && ruff format --check src tests
-      - run: shellcheck -S warning lab
+      - run: ruff check src tests tools && ruff format --check src tests tools
+      - run: shellcheck -S warning lab install.sh
       - run: pytest -q
       - name: Offline retrieval eval
         run: |

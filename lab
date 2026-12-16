@@ -6,6 +6,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
+# Settings come from .env (written by install.sh, or copied from .env.example); variables
+# already set in the shell win.
+if [ -f .env ]; then
+  while IFS='=' read -r key value; do
+    case "$key" in ''|\#*) continue ;; esac
+    [ -n "${!key+x}" ] || export "$key=$value"
+  done < .env
+fi
+
 VENV="$ROOT/.venv"
 CHAT_MODEL="${POCKETRAG_CHAT_MODEL:-qwen3:4b-instruct-2507-q4_K_M}"
 EMBED_MODEL="${POCKETRAG_EMBED_MODEL:-nomic-embed-text}"

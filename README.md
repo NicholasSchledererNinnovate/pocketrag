@@ -1,203 +1,225 @@
-# pocketrag: a follow-along AI engineering lab
+# pocketrag
 
-[![ci](https://github.com/OWNER/pocketrag/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![ci](https://github.com/NicholasSchledererNinnovate/pocketrag/actions/workflows/ci.yml/badge.svg)](https://github.com/NicholasSchledererNinnovate/pocketrag/actions/workflows/ci.yml)
+![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776ab)
+![local](https://img.shields.io/badge/runs-100%25%20local-2e7d32)
+![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
-**Build, measure, ship and operate a local RAG system on a 16 GB laptop, one module at a time.**
+**A fully local RAG system you can watch think.** Ask a question and see each step happen
+live: the search, the ranking, what fits in the context window, the tool calls, every
+generated token and the passage it came from. You can also see the model's real attention
+weights.
 
-pocketrag is a fully local retrieval-augmented generation system: hybrid search (BM25 +
-embeddings, fused with Reciprocal Rank Fusion), answers with numbered citations, and an
-"I don't know" when the documents don't cover the question. Around it is a lab: numbered
-tutorial modules, an evaluation harness, a load tester, Docker deployment and a guide to
-running it on a remote machine. Every module ends with exercises and results you log in
-[`experiments/`](experiments/).
+It runs on a 16 GB laptop with no cloud APIs and no keys. [Ollama](https://ollama.com) serves
+the models and one SQLite file holds the index.
 
-No cloud APIs and no API keys: [Ollama](https://ollama.com) for the models and one SQLite
-file for the index.
+![The pipeline view: twelve stages from question to answer, lit up as a request moves through them, with the chat on the right](docs/images/pipeline.png)
 
-## Start here
+## What it does
+
+- **Hybrid search.** BM25 keyword search (SQLite FTS5) and embedding search run side by
+  side, and Reciprocal Rank Fusion merges their results. You can switch between keyword,
+  vector and hybrid and compare all three on the same question.
+- **Grounded, cited answers.** Each answer cites numbered passages. When the documents
+  don't cover the question, it says so instead of guessing.
+- **Live pipeline diagram.** Every request streams its progress over Server-Sent Events, so
+  the twelve stages light up as they run, with their real timings. Each stage opens to show
+  what it did and links to the function that does it.
+- **Token-level attribution.** Each generated token shows how sure the model was and which
+  passage it is citing, copying from, or closest to in meaning. Hovering a source lights up
+  the words that came from it.
+- **Real attention.** A small open model (Qwen3 0.6B) re-reads the same prompt and answer,
+  and forward hooks capture its attention. Hover any answer word to see which earlier words
+  it attended to, per layer.
+- **Tool use over MCP.** A real Model Context Protocol server provides a calculator, a clock
+  and your own tools. The model decides when to call them, and the tools stage shows each
+  round.
+- **Many users, one model.** A first-come, first-served queue sits in front of the model.
+  Several people can chat at once, each with their own memory, and a load tester measures
+  throughput against latency.
+- **An evaluation harness.** It measures hit@k, recall@k, MRR and nDCG for retrieval. For
+  answers it measures abstention and citation rates, with an LLM judge grading faithfulness
+  and correctness.
+
+| Sources ranked by use, with the words each one supplied | Attention for one word of the answer |
+|---|---|
+| ![Context panel: passages ranked by how much the answer used them, with the answer text underlined where it copies a passage](docs/images/sources.png) | ![Attention panel: the word "origins" is selected and the prompt is shaded by how much attention each earlier word received](docs/images/attention.png) |
+
+| Keyword vs vector vs hybrid on one question | A tool round, step by step |
+|---|---|
+| ![Three result lists side by side for the same question](docs/images/search-compare.png) | ![The tools stage: the model asks for the calculator and the clock, the app runs them, and the answer uses the results](docs/images/tools.png) |
+
+## Install
 
 ```bash
-git clone https://github.com/OWNER/pocketrag && cd pocketrag
-./lab doctor        # check what's installed
-./lab setup         # venv, install, pull models
-./lab up            # index the sample docs, start the API and web UI
-open http://127.0.0.1:8000/   # ask a question, watch every phase light up
+git clone https://github.com/NicholasSchledererNinnovate/pocketrag && cd pocketrag
+./install.sh
 ```
 
-No models yet? `./lab demo` runs the web UI against a stand-in model server.
-
-`./lab help` lists every command: `eval`, `load`, `up docker`, `remote`, and more.
-
-## Modules
-
-| # | Module | You learn | You ship |
-|---|---|---|---|
-| 0 | [Setup](docs/modules/00-setup.md) | local models, memory budgets | a working stack |
-| 1 | [How RAG works](docs/modules/01-rag-basics.md) | chunking, embeddings, BM25, hybrid fusion | cited answers over your docs |
-| 2 | [Measuring quality](docs/modules/02-evaluation.md) | recall, MRR, nDCG, LLM-as-judge | an eval you rerun on every change |
-| 3 | [Serving an API](docs/modules/03-serving-api.md) | health vs readiness, SSE streaming, phase tracing | a FastAPI service and web UI |
-| 4 | [Docker](docs/modules/04-docker.md) | multi-stage images, compose, healthchecks | one-command deploys |
-| 5 | [Remote server](docs/modules/05-remote-server.md) | SSH keys, Tailscale, Docker contexts, tunnels | the stack on a headless box |
-| 6 | [Many users, one model](docs/modules/06-concurrency.md) | batching, KV cache, throughput vs latency | a load test with real numbers |
-| 7 | [Next](docs/modules/07-next.md) | reranking, agentic RAG, observability, vLLM | planned |
+The installer first checks the machine: memory, GPU (Apple Silicon or NVIDIA), free disk,
+Python, Docker and Ollama. From that it recommends how to run the app and which model fits,
+then shows the plan and its memory budget before it changes anything. You can install it
+on this computer, or on another one over SSH, such as a home server. Run
+`./install.sh --dry-run` to see the plan with no changes made. [INSTALL.md](INSTALL.md) has
+every option and explains what each step does.
 
 ```text
-$ pocketrag ask "My React app on localhost:3000 is blocked when it calls my API. How do I allow it?"
-Add `CORSMiddleware` to your app and include the frontend's origin in `allow_origins` [1].
-Only GET is allowed cross-origin by default, so set `allow_methods` if you need more [2].
-
-*[1] cors.md › CORS (Cross-Origin Resource Sharing) › Use `CORSMiddleware`
-*[2] cors.md › CORS (Cross-Origin Resource Sharing) › Use `CORSMiddleware`
- [3] middleware.md › Middleware › Other middlewares
+The plan
+  Runs on      this machine (macOS, 16 GB)
+  Mode         docker
+  Chat model   qwen3:4b-instruct-2507-q4_K_M
+  Embeddings   nomic-embed-text
+  Attention    on (Qwen3 0.6B, CPU)
+  Memory       about 6.3 GB while answering, of 16 GB
 ```
-<sub>Illustrative output: wording varies by model. Starred sources were cited.</sub>
 
-## Ways to run it
+Then open http://127.0.0.1:8000/ and ask something about the bundled FastAPI docs. Try
+*"My React app on localhost:3000 is blocked when it calls my API. How do I allow it?"*
 
-| Command | App | Model server | Best for |
-|---|---|---|---|
-| `./lab up` | native Python | native Ollama | development |
-| `./lab up docker` | Docker | native Ollama (Metal GPU) | a Mac |
-| `./lab up docker-ollama` | Docker | Ollama in Docker, models pulled automatically | Linux servers, NVIDIA GPUs |
-| `./lab remote you@host up` | Docker on another machine, over SSH | that machine's Ollama | a headless server |
+If you don't have any models yet, `./lab demo` runs the web UI against a stand-in model
+server.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Ingest
-      F[Markdown / text / PDF] --> C[Heading-aware chunker<br/>~220 words, 40 overlap]
-      C --> E[Embed<br/>nomic-embed-text]
-      C --> K[SQLite FTS5<br/>BM25 index]
-      E --> V[(SQLite<br/>vectors)]
+    subgraph Index["Indexing (once per change)"]
+      F[Markdown / text / PDF] --> C[Heading-aware chunker]
+      C --> E[Embed · nomic-embed-text]
+      C --> K[(SQLite FTS5 · BM25)]
+      E --> V[(SQLite · vectors)]
     end
-    subgraph Query
-      Q[Question] --> D[Dense top-30]
-      Q --> B[BM25 top-30]
+    subgraph Ask["Each question"]
+      Q[Question + chat memory] --> D[Vector top-30]
+      Q --> B[Keyword top-30]
       D --> R[Reciprocal Rank Fusion]
       B --> R
-      R --> P[Prompt with numbered passages]
-      P --> L[qwen3 4B instruct via Ollama]
-      L --> A[Answer with citations<br/>or 'I don't know']
+      R --> W[Fit the context window]
+      W --> T{Tools?}
+      T -- MCP --> X[calculator · clock · yours]
+      X --> G
+      T -- no --> G[Generate · qwen3 4B via Ollama]
+      G --> A[Cited answer, streamed]
+      G -.-> AT[Attention · Qwen3 0.6B re-read]
     end
     V -.-> D
     K -.-> B
 ```
 
+The API is one FastAPI app built from small routers (`src/pocketrag/api/`). They share a
+single `AppState`, which holds the retriever, the model, the knowledge bases, the queue and
+the event bus. Every request publishes its stages to that event bus. The browser has two
+views: the lab (`/`) and a plain console (`/console`). Both are written in plain HTML, CSS
+and JavaScript with no build step, and both subscribe to `/events`.
+
 | Piece | Choice | Why |
 |---|---|---|
-| Chat model | `qwen3:4b-instruct-2507-q4_K_M` | The non-thinking instruct build of Qwen3 4B, ~2.5 GB. RAG is mostly reading, not reasoning. On Ollama 0.40.22 the hybrid `qwen3:4b` ignored `think: false` and put its reasoning in the answer (65–117 s per question); this build answered in about 12 s on the lab machine. |
-| Embeddings | `nomic-embed-text` | ~0.3 GB, 8k context, strong retrieval for its size. Swappable via env var (`bge-m3`, `qwen3-embedding:0.6b`). |
-| Keyword search | SQLite FTS5 (BM25, Porter stemming) | Exact terms such as `UploadFile` or `Last-Event-ID` are where embeddings are weakest. Built into Python's `sqlite3`. |
-| Fusion | Reciprocal Rank Fusion (c=60) | Uses ranks only, so BM25 and cosine scores need no calibration. |
-| Vector store | numpy brute-force over vectors stored in SQLite | Exact search over 100k chunks is a few ms. One file to inspect or delete. The `VectorStore` class is the seam for swapping in LanceDB/pgvector later. |
-| Chunking | Split on headings, pack paragraphs, overlap, prepend heading path | Chunks never straddle two topics, and each chunk carries its context ("Request Files > UploadFile"). |
-| Indexing | Content-hashed, incremental | Re-running `ingest` only re-embeds changed files and drops deleted ones. Refuses to mix vectors from two embedding models. |
-
-## CLI and API reference
-
-```bash
-pocketrag ingest PATH [--db FILE] [--embedder ollama|hash]
-pocketrag search "query" [--mode keyword|dense|hybrid] [--k 5]
-pocketrag ask "question"        # cited answer, streamed
-pocketrag chat                  # interactive
-pocketrag eval [--answers] [--judge-model M]
-pocketrag loadtest --target ollama|api --levels 1,2,4,8
-pocketrag serve                 # web UI at /, GET /health /ready /search, POST /ask /trace
-```
-
-Settings come from `POCKETRAG_*` environment variables or `.env` (see
-[`.env.example`](.env.example) and [`config.py`](src/pocketrag/config.py)). No Ollama handy?
-Everything except generation runs with `--embedder hash`, the offline embedder CI uses.
+| Chat model | `qwen3:4b-instruct-2507-q4_K_M` | A ~2.5 GB non-thinking instruct build. RAG is mostly reading, so this answers in seconds where the hybrid thinking build of `qwen3:4b` took over a minute. The installer picks a smaller or larger model to fit the machine. |
+| Embeddings | `nomic-embed-text` | ~0.3 GB, 8k context, and strong retrieval for its size. You can swap it with one setting. |
+| Keyword search | SQLite FTS5, BM25 with Porter stemming | Exact names such as `UploadFile` are where embeddings are weakest. It is built into Python's `sqlite3`. |
+| Fusion | Reciprocal Rank Fusion (c=60) | Uses ranks only, so BM25 and cosine scores never need calibrating against each other. |
+| Vectors | numpy brute force over vectors stored in SQLite | Exact search over 100k chunks takes a few milliseconds, and the whole index is one file. `VectorStore` is where to plug in LanceDB or pgvector later. |
+| Chunking | Split on headings, pack paragraphs, overlap | A chunk never spans two topics, and each one carries its heading path ("Request Files > UploadFile"). |
+| Indexing | Content-hashed and incremental | Only changed files are re-embedded. It refuses to mix vectors from two embedding models. |
+| Attention | Qwen3 0.6B on the CPU, eager attention, forward hooks | Ollama doesn't expose attention weights. A smaller model from the same family re-reads the exact prompt, and the hooks keep only the answer rows, so the memory used stays small. |
+| Live updates | Server-Sent Events | One-way, auto-reconnecting and plain HTTP, which is all a progress feed needs. |
 
 ## Evaluation
 
 [`eval/questions.jsonl`](eval/questions.jsonl) has 38 hand-written questions about the bundled
-corpus: 34 with gold source documents and a reference answer, and 4 that the corpus cannot
-answer (AWS Lambda, WebSocket auth, rate limiting, Gunicorn workers). Questions are phrased the
-way a user would ask, not copied from headings, so keyword overlap is not free.
+corpus: 34 that the docs answer, and 4 that they don't (to test abstention). The questions
+are phrased the way a user would ask them, not copied from headings, so matching keywords
+alone doesn't find the answer.
 
-**Retrieval metrics** (document level, k=5): hit@k, recall@k, MRR, nDCG@k, median latency.
+Retrieval results with `nomic-embed-text`, k=5, on an Apple M1 (`pocketrag eval`):
 
-**Answer metrics** (`--answers`): abstention rate on unanswerable questions, false-abstention
-rate, citation rate, whether a cited passage came from a gold document, plus LLM-as-judge
-**faithfulness** (is every claim supported by the retrieved passages?) and **correctness**
-(does it agree with the reference answer?). Use `--judge-model` to grade with a different,
-ideally stronger, model than the one being graded: a model grading itself is biased.
+| mode | hit@5 | recall@5 | MRR | nDCG@5 | p50 latency |
+|---|---|---|---|---|---|
+| keyword (BM25) | 0.941 | 0.926 | 0.783 | 0.810 | 1 ms |
+| vector | **1.000** | **1.000** | **0.860** | **0.896** | 26 ms |
+| hybrid (RRF) | **1.000** | **1.000** | 0.855 | 0.893 | 29 ms |
 
-### Results
+BM25 already does well, because people type exact API names. Embeddings close the remaining
+gap on paraphrased questions: "my React app is blocked" finds the CORS page. On this corpus
+hybrid search matches vector search. Hybrid earns its place on corpora full of identifiers,
+where the keyword side has to rescue exact names. `pocketrag eval --answers` also grades the
+generated answers. Use `--judge-model` to grade with a stronger model than the one being
+graded, because a model grading itself is biased.
 
-Offline baseline, reproducible in CI (`--embedder hash`, a bag-of-words hashing embedder):
+CI runs the same evaluation offline, with a hashing embedder, so a change that hurts
+retrieval shows up in the pull request.
 
-| mode | hit@5 | recall@5 | MRR | nDCG@5 |
-|---|---|---|---|---|
-| keyword (BM25) | 0.941 | 0.926 | 0.783 | 0.810 |
-| dense (hash baseline) | 0.706 | 0.706 | 0.583 | 0.593 |
-| hybrid | 0.941 | 0.941 | 0.782 | 0.815 |
+## Development
 
-With `nomic-embed-text` on an M-series MacBook: _run `pocketrag eval` and paste the table from
-`results/retrieval_ollama_nomic-embed-text.md` here._
-
-What to look for: BM25 already does well on API-heavy docs because users type the exact names.
-Real embeddings should win on paraphrased questions ("my React app is blocked" → CORS) where
-the hash baseline returns `debugging.md`. Hybrid should be at least as good as the better of
-the two on every metric; if it is not, the fusion depth or chunk size is worth tuning.
-
-## Project layout
-
-```text
-lab                  one entry point for every step (bash, macOS + Linux)
-tools/fake_ollama.py stand-in model server for demos and UI work
-Dockerfile           multi-stage, non-root, healthcheck
-compose.yml          ingest job + API; Ollama on the host
-compose.ollama.yml   overlay: Ollama + model pull in containers
-docs/modules/        the tutorial
-experiments/         lab notebook: one file per experiment
-src/pocketrag/
-  chunking.py    heading-aware chunker
-  embeddings.py  Ollama embedder + offline hashing embedder
-  store.py       SQLite: chunks, vectors, FTS5; incremental updates
-  retrieval.py   keyword / dense / hybrid (RRF)
-  llm.py         Ollama chat client (streaming)
-  pipeline.py    grounded prompt, citations, abstention
-  evaluate.py    retrieval + answer metrics, LLM-as-judge
-  server.py      FastAPI service: health, readiness, search, ask, trace (SSE)
-  trace.py       runs one question phase by phase, with timings
-  static/        the web UI
-  loadtest.py    concurrent-user load tester
-  cli.py         ingest | search | ask | chat | eval | loadtest | serve
-eval/questions.jsonl
-data/fastapi-docs/   sample corpus (FastAPI tutorial, MIT, © Sebastián Ramírez)
-tests/               33 tests, no network or models needed
+```bash
+./lab setup            # venv + editable install + models
+./lab up               # index the docs, start the API with live reload
+pytest -q              # 59 tests, no network or models needed
+ruff check src tests && ruff format --check src tests
 ```
 
-## Why RAG in 2026
+CI runs on Python 3.11 and 3.13. It checks lint and formatting (ruff with the pyflakes,
+bugbear, pylint, naming and simplify rule sets), runs `shellcheck` on the shell scripts,
+runs the tests and the offline eval, and builds the Docker image with a compose smoke test.
+On `main` it pushes the image to GHCR.
 
-Long context windows did not replace retrieval: stuffing a whole corpus into every prompt is
-slow and costly, and models still miss facts buried in the middle of long inputs. What changed
-is *how* RAG is built. Enterprise teams have moved from embeddings-only search to hybrid
-retrieval with reranking, and "agentic" RAG lets a model decide when and what to retrieve.
-Agentic RAG is not a free win, though: one 2026 comparison found it used about 3.3× the input
-tokens and was not better across the board, while plain reranking reliably helped. This
-project builds the solid fixed pipeline first and measures it, which is the baseline any
-agentic version has to beat.
+```text
+install.sh              guided install: here or over SSH, sized to the hardware
+lab                     every day-to-day command (setup, up, eval, load, remote, ...)
+Dockerfile              multi-stage, non-root, healthcheck; WITH_ATTENTION build arg
+compose*.yml            app + ingest; overlays for in-Docker Ollama, NVIDIA and live reload
+src/pocketrag/
+  api/                  FastAPI routers: system, search, answers, knowledge, load, tools
+    state.py            AppState: everything the routers share
+  chunking.py           heading-aware chunker
+  embeddings.py         Ollama embedder + offline hashing embedder
+  store.py              SQLite: chunks, vectors, FTS5; incremental updates
+  retrieval.py          keyword / dense / hybrid (RRF)
+  context.py            context-window budget: what fits, what is cut
+  pipeline.py           grounded prompt, citations, abstention
+  llm.py                Ollama chat client (streaming, logprobs)
+  attribution.py        which passage each part of the answer draws on
+  attention.py          real attention from Qwen3 0.6B
+  tools.py, mcp_*.py    MCP server, host and the model's tool loop
+  events.py             event bus behind the live diagram
+  modelqueue.py         first-come, first-served model queue
+  evaluate.py           retrieval + answer metrics, LLM-as-judge
+  loadtest.py           concurrent-user load test
+  cli.py                ingest | search | ask | chat | eval | loadtest | serve
+  static/               app.html, console.html, css/, js/ (no build step)
+docs/modules/           the step-by-step tutorial behind each part
+tests/                  API, retrieval, chunking, attention, tools, queue
+```
+
+## Learn it step by step
+
+The project started as a follow-along lab. Each module builds one part and ends with
+exercises:
+
+| # | Module | You learn |
+|---|---|---|
+| 0 | [Setup](docs/modules/00-setup.md) | local models, memory budgets |
+| 1 | [How RAG works](docs/modules/01-rag-basics.md) | chunking, embeddings, BM25, hybrid fusion |
+| 2 | [Measuring quality](docs/modules/02-evaluation.md) | recall, MRR, nDCG, LLM-as-judge |
+| 3 | [Serving an API](docs/modules/03-serving-api.md) | health vs readiness, SSE streaming, tracing |
+| 4 | [Docker](docs/modules/04-docker.md) | multi-stage images, compose, healthchecks |
+| 5 | [Remote server](docs/modules/05-remote-server.md) | SSH keys, Tailscale, tunnels |
+| 6 | [Many users, one model](docs/modules/06-concurrency.md) | batching, KV cache, throughput vs latency |
+| 7 | [Next](docs/modules/07-next.md) | reranking, agentic RAG, observability |
 
 ## Roadmap
 
-- [x] Hybrid retrieval, citations, abstention
-- [x] Retrieval + answer evaluation
-- [x] HTTP API with streaming
-- [x] Web UI with a live phase trace
-- [x] Docker, compose, CI image builds to GHCR
-- [x] Remote deployment over SSH
-- [x] Concurrency load test
+- [x] Hybrid retrieval, citations, abstention, evaluation
+- [x] Streaming API, live pipeline diagram, token attribution
+- [x] Real attention weights
+- [x] MCP tools, multi-user chat, model queue
+- [x] Docker, CI, guided installer, remote install over SSH
 - [ ] Reranking stage and its measured lift
-- [ ] Agentic RAG vs fixed pipeline
+- [ ] Agentic RAG compared against the fixed pipeline
 - [ ] Eval regression gate in CI
-- [ ] OpenTelemetry tracing, Prometheus metrics
-- [ ] vLLM comparison on a GPU box
+- [ ] OpenTelemetry traces and Prometheus metrics
 
 ## License
 
-MIT for the code. The sample corpus in `data/fastapi-docs/` is from the
-[FastAPI](https://github.com/fastapi/fastapi) documentation, MIT licensed; see its LICENSE file.
+The code is MIT licensed. The sample corpus in `data/fastapi-docs/` comes from the
+[FastAPI](https://github.com/fastapi/fastapi) documentation (MIT, © Sebastián Ramírez).
