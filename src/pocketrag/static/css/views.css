@@ -159,6 +159,7 @@ table.t tr[data-pick]:hover td{background:color-mix(in srgb,var(--app-tint) 50%,
 .bar i{display:block;background:var(--k);min-width:2px}
 .turns{display:grid;gap:8px;list-style:none;padding:0;margin:0}
 .turns li{display:grid;grid-template-columns:62px minmax(0,1fr) 110px;gap:10px;align-items:center;font-size:12px}
+.turns li.note{display:block}
 .turns .bar{height:14px;position:relative;overflow:visible}
 .turns .real{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);border-radius:1px}
 .cut-list{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:3px;font-size:12px}

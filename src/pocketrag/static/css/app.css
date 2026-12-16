@@ -440,7 +440,7 @@ table.fusetbl{width:100%;border-collapse:collapse;font-size:12px}
 @media (max-width:600px){
   .chat-head{flex-wrap:wrap}
   .corpus select{max-width:100%}
-  .ragsec .seg{flex-wrap:wrap}
+  .ragsec .seg{flex-wrap:wrap;max-width:100%}
   .playbar{gap:8px}
   .playbar .loctog,.playbar .swsum{flex-basis:100%}
   .vw{padding:20px 14px 40px}
