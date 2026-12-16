@@ -888,7 +888,7 @@ function attnPaint(){
   }
   a.qEl?.classList.remove('qtok'); a.qEl = sp[q]; a.qEl?.classList.add('qtok');
   const tok = a.tokens[q].t;
-  a.who.innerHTML = `<b>“${esc(tok.trim() || tok)}”</b> · sink ${pct(v.sink[a.row])}`;
+  a.who.innerHTML = `<b>“${esc(tok.trim() || (tok.includes("\n") ? "↵" : "␣"))}”</b> · sink ${pct(v.sink[a.row])}`;
   a.share = Object.fromEntries(v.parts.map((p, i) => [p, v.share[a.row][i]]));
   const top = Object.entries(a.share).sort((x, y) => y[1] - x[1]).slice(0, 9), hi = top[0]?.[1] || 1;
   a.shareEl.innerHTML = top.map(([k, val]) => `<div class="ash"><span>${esc(SEG_LABEL(k))}</span><i style="transform:scaleX(${val / hi})"></i><b>${pct(val)}</b></div>`).join('');
