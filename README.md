@@ -58,7 +58,7 @@ No models yet? `./lab demo` runs the whole web UI against a stand-in model serve
 
 ## What you can do
 
-| | |
+| | How it works |
 |---|---|
 | **Follow one question** | The Pipeline view has twelve stages, and they light up with their real timings as a request streams through over Server-Sent Events. Each stage opens up to show what it did, explains itself, and links to the function that does the work. |
 | **Compare search types** | BM25 keyword search (SQLite FTS5) and embedding search run side by side, and Reciprocal Rank Fusion merges their results. You can see the words and stems sent to the keyword index, the query vector, and how each passage's final rank adds up from both lists. The Search types tab runs keyword, vector and hybrid on the same question. |
