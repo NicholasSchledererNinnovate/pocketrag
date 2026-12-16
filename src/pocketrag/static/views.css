@@ -245,3 +245,7 @@ table.t tr[data-pick]:hover td{background:color-mix(in srgb,var(--app-tint) 50%,
 .grid2 .lanetag{margin-bottom:6px;text-align:center}
 .grid2 .tagonly{align-self:end}
 .unusedtag{font-size:10.5px;color:var(--muted);margin-top:4px;font-style:italic}
+.ragsec .seg{display:inline-flex;flex-direction:row;flex:none}
+.fork{column-gap:16px}
+.fork .node.sm{width:150px}
+.fork .lane{gap:16px}
