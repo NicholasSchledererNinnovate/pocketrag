@@ -160,8 +160,8 @@ retrieval shows up in the pull request.
 
 ```bash
 ./lab setup            # venv + editable install + models
-./lab up               # index the docs, start the API with live reload
-pytest -q              # 74 tests, no network or models needed
+./lab up               # index the docs, start the API and web UI
+./lab test             # ruff + 74 tests, no network or models needed
 ruff check src tests && ruff format --check src tests
 ```
 

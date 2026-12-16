@@ -74,26 +74,33 @@ Other
 USAGE
 }
 
+# value OPTION "$@": the option's argument, or a clear error if it has none.
+value() { [ $# -ge 2 ] && [ -n "$2" ] && [ "${2#--}" = "$2" ] || { usage >&2; die "$1 needs a value"; }; }
+
 while [ $# -gt 0 ]; do
   case "$1" in
-    --where) WHERE="${2:-}"; shift ;;
-    --host) HOST="${2:-}"; shift ;;
-    --dir) REMOTE_DIR="${2:-}"; shift ;;
-    --mode) MODE="${2:-}"; shift ;;
-    --model) MODEL="${2:-}"; shift ;;
+    --where|--host|--dir|--mode|--model|--docs|--port) value "$@" ;;
+  esac
+  case "$1" in
+    --where) WHERE="$2"; shift ;;
+    --host) HOST="$2"; shift ;;
+    --dir) REMOTE_DIR="$2"; shift ;;
+    --mode) MODE="$2"; shift ;;
+    --model) MODEL="$2"; shift ;;
     --attention) ATTENTION=1 ;;
     --no-attention) ATTENTION=0 ;;
-    --docs) DOCS="${2:-}"; shift ;;
-    --port) PORT="${2:-}"; shift ;;
+    --docs) DOCS="$2"; shift ;;
+    --port) PORT="$2"; shift ;;
     --start) START=1 ;;
     --no-start) START=0 ;;
     --yes|-y) YES=1 ;;
     --dry-run) DRY=1 ;;
     --help|-h) usage; exit 0 ;;
-    *) usage; die "Unknown option: $1" ;;
+    *) usage >&2; die "Unknown option: $1" ;;
   esac
   shift
 done
+case "${PORT:-8000}" in ''|*[!0-9]*) die "--port must be a number, not '$PORT'" ;; esac
 
 # ask "question" default [choices...]: prints the answer. With --yes, or no terminal, the
 # default wins.
@@ -130,7 +137,11 @@ fi
 if [ "$WHERE" = remote ]; then
   [ -n "$HOST" ] || HOST=$(ask "SSH address (user@host)" "")
   [ -n "$HOST" ] || die "--where remote needs --host user@host"
-  section "Installing on $HOST, in ~/$REMOTE_DIR"
+  # A relative --dir is under the remote home; an absolute one is used as it is. Quoted for
+  # the remote shell, so a path with spaces survives.
+  # shellcheck disable=SC2088  # the ~ is for the remote shell to expand, not this one
+  case "$REMOTE_DIR" in /*) rdir=$(printf '%q' "$REMOTE_DIR") ;; *) rdir='~/'"$(printf '%q' "$REMOTE_DIR")" ;; esac
+  section "Installing on $HOST, in $rdir"
   ssh -o BatchMode=yes -o ConnectTimeout=8 "$HOST" true 2>/dev/null \
     || die "Can't log in to $HOST without a password. Set up an SSH key first: ssh-copy-id $HOST"
   ok "SSH works"
@@ -153,11 +164,13 @@ if [ "$WHERE" = remote ]; then
     ssh "$HOST" "bash -s -- $(printf '%q ' "${fwd[@]}")" <"$0"
     exit 0
   fi
+  # shellcheck disable=SC2029  # $rdir is meant to expand here; it is quoted for the far end
   tar -czf - --exclude .git --exclude .venv --exclude '*.db' --exclude results \
-      --exclude __pycache__ --exclude .env . \
-    | ssh "$HOST" "mkdir -p ~/$REMOTE_DIR && tar -xzf - -C ~/$REMOTE_DIR"
+      --exclude __pycache__ --exclude .env --exclude .env.bak --exclude ./kb . \
+    | ssh "$HOST" "mkdir -p $rdir && tar -xzf - -C $rdir"
   ok "copied"
-  ssh -t "$HOST" "cd ~/$REMOTE_DIR && ./install.sh $(printf '%q ' "${fwd[@]}")"
+  # shellcheck disable=SC2029
+  ssh -t "$HOST" "cd $rdir && ./install.sh $(printf '%q ' "${fwd[@]}")"
   port="${PORT:-8000}"
   section "Reaching it from this machine"
   say "  The API only listens on $HOST's own loopback, so nothing is exposed to its network."
@@ -256,6 +269,7 @@ if [ -z "$ATTENTION" ]; then
 fi
 
 DOCS="${DOCS:-./data/fastapi-docs}"
+[ -d "$DOCS" ] || die "--docs: no folder at $DOCS"
 # The reminder and calendar tools read times in this machine's time zone.
 TZ_NAME=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*zoneinfo/||p')
 TZ_NAME="${TZ_NAME:-UTC}"
@@ -321,6 +335,7 @@ COMPOSE_FILE=$compose_files
 ENV
 ok "wrote .env"
 set -a; . ./.env; set +a   # ./lab reads the same settings
+[ -n "$PY" ] && export PYTHON="$PY"   # ./lab setup builds .venv with the Python found above
 
 case "$MODE" in
   native)
