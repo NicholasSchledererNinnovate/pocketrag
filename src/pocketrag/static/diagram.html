@@ -1296,9 +1296,10 @@ function attnHTML(){
 function attnRender(){ const b = $('attnBox'); if (b){ b.innerHTML = attnHTML(); attnPaint(); } }
 function attnPaint(){
   const a = attnCur(), box = $('attnText'); if (!a?.res || !box) return;
-  const w = a.res.weights, max = Math.max(...w) || 1, spans = box.children;
+  // A word always looks hard at itself; colour the others on their own scale.
+  const w = a.res.weights, max = Math.max(...w.filter((_, i) => i !== a.res.query)) || 1, spans = box.children;
   for (let i = 0; i < spans.length; i++){
-    const x = i < w.length ? w[i] / max : 0;
+    const x = i < w.length && i !== a.res.query ? Math.min(1, w[i] / max) : 0;
     spans[i].style.background = x > 0.02 ? heat(x, 1) : '';
     spans[i].classList.toggle('q', i === a.res.query);
     spans[i].classList.toggle('after', i > a.res.query);
