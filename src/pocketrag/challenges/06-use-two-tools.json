@@ -1,0 +1,23 @@
+{
+  "id": 6,
+  "title": "Make it use two tools",
+  "level": "advanced",
+  "teaches": "Tool calling over MCP",
+  "goal": "Phrase one question so the model calls both the calculator and the clock before it answers.",
+  "why": "With tools, the model decides what to call and with which arguments. The app only runs what it asks for. Getting two tools in one question shows how much the wording steers that decision.",
+  "preset": {
+    "view": "pipeline",
+    "collection": "pocketrag-guide",
+    "search": "hybrid",
+    "switches": {"context": true, "instructions": true, "generate": true, "tools": true},
+    "question": "What time is it, and what is 17% of 2,340?"
+  },
+  "hints": [
+    "The model only calls a tool if the question needs something it can't know or work out reliably: the time now, or exact arithmetic.",
+    "Ask for both in one sentence. Two separate questions are two requests.",
+    "Open the Tools row in the Pipeline to see every round: what the model wanted, the arguments, and the result."
+  ],
+  "steps": [
+    {"text": "One question calls both calculator and get_time.", "check": {"type": "tools", "names": ["calculator", "get_time"]}}
+  ]
+}

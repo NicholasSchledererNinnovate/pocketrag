@@ -1,0 +1,45 @@
+{
+  "id": 4,
+  "title": "Starve the context window",
+  "level": "intermediate",
+  "teaches": "Context budgets and what gets cut",
+  "goal": "Shrink the context window until no passage fits, and see what the model does with nothing to read. Then give it room again and get a properly cited answer to the same question.",
+  "why": "Everything the model knows about your question has to fit in its context window, with room left for the answer. When it doesn't fit, something is cut. Which part is cut (old turns or passages) changes how the answer fails.",
+  "preset": {
+    "view": "pipeline",
+    "collection": "fastapi-docs",
+    "search": "hybrid",
+    "switches": {
+      "context": true,
+      "instructions": true,
+      "generate": true,
+      "tools": false
+    },
+    "ctx": {
+      "budget": 512,
+      "reserve": 384,
+      "strategy": "passages",
+      "memory": false
+    },
+    "question": "How do I read a cookie in FastAPI?"
+  },
+  "hints": [
+    "The window is preset to 512 tokens with 384 kept for the answer, and passages are cut first. The instructions and your question already fill most of what's left, so just ask.",
+    "Watch the small token count under the chat, or open the Context window tab to see which passages were dropped.",
+    "For step 2, open the Context window tab, set the window to 8k and the room for the answer to 512, then come back and ask the same question."
+  ],
+  "steps": [
+    {
+      "text": "Ask with the tiny window: passages are cut, and the answer cites nothing.",
+      "check": {
+        "type": "starved"
+      }
+    },
+    {
+      "text": "Raise the window and ask again: nothing is cut, and the answer cites its passages.",
+      "check": {
+        "type": "fed"
+      }
+    }
+  ]
+}

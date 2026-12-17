@@ -1,0 +1,23 @@
+{
+  "id": 5,
+  "title": "Catch an unsupported answer",
+  "level": "intermediate",
+  "teaches": "Why retrieval grounds the answer",
+  "goal": "Switch the passages off and get the model to answer from its own memory. Then compare it with the grounded answer.",
+  "why": "Without passages, a model can still sound confident, but nothing on the page backs it up and it can't cite anything. This is how hallucinations get past people. Citations are what let a reader check the claim.",
+  "preset": {
+    "view": "pipeline",
+    "collection": "fastapi-docs",
+    "search": "hybrid",
+    "switches": {"context": false, "instructions": false, "generate": true, "tools": false},
+    "question": "How do I add CORS to a FastAPI app?"
+  },
+  "hints": [
+    "The passages and the instructions are both switched off, so the model has no rule telling it to stay quiet.",
+    "Ask something well known about FastAPI. Models have read a lot about it, so they'll answer anyway.",
+    "Then use Reset in the banner, switch the passages back on, and ask again. Check each claim against its cited passage."
+  ],
+  "steps": [
+    {"text": "Get an answer with no passages and no citations.", "check": {"type": "ungrounded"}}
+  ]
+}

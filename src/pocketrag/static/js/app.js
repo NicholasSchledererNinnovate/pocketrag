@@ -1451,6 +1451,9 @@ function finishChat(st){
   if (!st.fetched || st.done) return;
   if (st.paced && pace !== 'live' && !st.pacedDone) return;
   st.done = true;
+  // for the Challenges tab: what came back, and with which switches
+  AA.emit({node: 'chat', state: 'done', rid: st.rid, question: st.question, text: st.text, sources: st.sources,
+    citations: st.citations, sent: sentOf(st), switches: {...sw}});
   if (st.question && st.text){
     (st.user?.history || AA.history).push({role: 'user', content: st.question}, {role: 'assistant', content: st.text});
     AA.emit({node: 'ui', state: 'history'});
@@ -1603,17 +1606,21 @@ AA.on(ev => { // the answer hit its length limit: say so under that message
 });
 
 // ---- sidebar routing ----------------------------------------------------------
-const VIEWS = {pipeline: 'Pipeline', kb: 'Knowledge base', rag: 'Search types', mcp: 'Tools (MCP)', context: 'Context window', load: 'Load and queue'};
+const VIEWS = {pipeline: 'Pipeline', kb: 'Knowledge base', rag: 'Search types', mcp: 'Tools (MCP)', context: 'Context window',
+  load: 'Load and queue', challenges: 'Challenges'};
 function route(){
-  const v = (location.hash.match(/^#\/(\w+)/) || [])[1];
+  // #/challenge/3 opens a challenge: views/challenges.js sets the lab up and says which view it plays in
+  const ch = location.hash.match(/^#\/challenge\/(\d+)/);
+  const v = ch ? (AA.challengeView?.(+ch[1]) || 'challenges') : (location.hash.match(/^#\/(\w+)/) || [])[1];
   const view = VIEWS[v] ? v : 'pipeline';
   document.querySelectorAll('.view').forEach(el => { el.hidden = el.dataset.view !== view; });
-  document.querySelectorAll('[data-route]').forEach(a => a.toggleAttribute('aria-current', a.dataset.route === view));
+  document.querySelectorAll('[data-route]').forEach(a => a.toggleAttribute('aria-current', a.dataset.route === (ch ? 'challenges' : view)));
   document.title = 'pocketrag · ' + VIEWS[view];
   AA.emit({node: 'ui', state: 'view', view});
   if (view === 'pipeline'){ loadToolNames(); requestAnimationFrame(() => { layoutWires(); drawInfra(); drawCtx(); }); }
 }
 addEventListener('hashchange', route);
+AA.route = route;
 
 // ---- knowledge base picker + conversation memory in the chat -------------------
 async function loadCollections(){
@@ -1652,6 +1659,14 @@ AA.on(ev => {
   if (ev.node === 'ingest' && ev.state === 'end') loadCollections();
 });
 AA.ask = question => ask(question);
+// For the Challenges tab: read and preset the switches, the search type and the question box.
+AA.getSwitches = () => ({...sw});
+AA.setSwitches = changes => {
+  for (const [k, v] of Object.entries(changes)) if (k in sw) sw[k] = !!v;
+  localStorage.setItem('aa.switches', JSON.stringify(sw)); renderAll(); swSummary(); renderRag();
+};
+AA.setSearch = m => { setRag(m); renderRag(); };
+AA.setQuestion = text => { q.value = text || ''; grow(); syncSend(); };
 
 renderAll();
 swSummary();
