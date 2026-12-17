@@ -13,11 +13,30 @@ weights.
 It runs on a 16 GB laptop with no cloud APIs and no keys. [Ollama](https://ollama.com) serves
 the models, and one SQLite file holds the whole index.
 
+> **In one line:** a retrieval-augmented chatbot I built end to end (ingestion, hybrid search,
+> grounded answers, an evaluation harness with a CI quality gate, a FastAPI service, Docker and
+> an installer) and then made every step of it visible, so you can see *why* it answered.
+
+**Results at a glance** (38-question eval set, `nomic-embed-text`, k=5, Apple M1;
+[details](#evaluation)):
+
+| | hit@5 | MRR | nDCG@5 | p50 search latency |
+|---|---|---|---|---|
+| keyword (BM25) | 0.941 | 0.783 | 0.810 | 1 ms |
+| vector | **1.000** | **0.860** | **0.896** | 26 ms |
+| hybrid (RRF) | **1.000** | 0.855 | 0.893 | 29 ms |
+
+Answers arrive in about 12 s on the M1 with `qwen3:4b-instruct` (over a minute with the
+thinking build of `qwen3:4b`). 77 tests, ruff, shellcheck and an eval regression gate run on
+every pull request.
+
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#what-you-can-do">What you can do</a> ·
   <a href="#architecture">Architecture</a> ·
+  <a href="#engineering-decisions">Engineering decisions</a> ·
   <a href="#evaluation">Evaluation</a> ·
+  <a href="#skills-demonstrated">Skills demonstrated</a> ·
   <a href="#learn-it-step-by-step">Learn it step by step</a> ·
   <a href="#roadmap">Roadmap</a>
 </p>
@@ -119,6 +138,25 @@ the event bus. Every request publishes its stages to that event bus. The browser
 views: the lab (`/`) and a plain console (`/console`). Both are written in plain HTML, CSS
 and JavaScript with no build step, and both subscribe to `/events`.
 
+## Engineering decisions
+
+The three choices people ask about most:
+
+- **SQLite instead of a vector database.** The whole index (chunks, vectors and the BM25
+  keyword index) is one file that Python can already open. Exact brute-force search over
+  100k vectors takes a few milliseconds, so an approximate index would add a service and
+  recall loss for no speed I need at this size. Swapping in pgvector or LanceDB only means
+  replacing `VectorStore`.
+- **Reciprocal Rank Fusion to merge keyword and vector search.** BM25 scores and cosine
+  similarities live on different scales, and weighting them needs tuning per corpus. RRF
+  only uses each passage's rank, so it needs no calibration. On the eval set it beat keyword
+  search alone and stayed within 0.005 MRR of vector search, which makes it a safe default.
+- **A small non-thinking instruct model.** RAG is mostly reading supplied passages, not
+  reasoning from scratch. `qwen3:4b-instruct-2507` answers in seconds where the hybrid
+  thinking build took over a minute, and it fits in 16 GB beside the embedder.
+
+Everything else, piece by piece:
+
 | Piece | Choice | Why |
 |---|---|---|
 | Chat model | `qwen3:4b-instruct-2507-q4_K_M` | A ~2.5 GB non-thinking instruct build. RAG is mostly reading, so this answers in seconds where the hybrid thinking build of `qwen3:4b` took over a minute. The installer picks a smaller or larger model to fit the machine. |
@@ -153,15 +191,17 @@ where the keyword side has to rescue exact names. `pocketrag eval --answers` als
 generated answers. Use `--judge-model` to grade with a stronger model than the one being
 graded, because a model grading itself is biased.
 
-CI runs the same evaluation offline, with a hashing embedder, so a change that hurts
-retrieval shows up in the pull request.
+CI runs the same evaluation offline, with a hashing embedder, and fails the build if hybrid
+or keyword scores fall below the floors in [`eval/gate.json`](eval/gate.json). A change that
+hurts retrieval can't be merged without someone noticing. Each run is written up in
+[`experiments/`](experiments/).
 
 ## Development
 
 ```bash
 ./lab setup            # venv + editable install + models
 ./lab up               # index the docs, start the API and web UI
-./lab test             # ruff + 74 tests, no network or models needed
+./lab test             # ruff + 77 tests, no network or models needed
 ruff check src tests && ruff format --check src tests
 ```
 
@@ -200,6 +240,22 @@ docs/modules/           the step-by-step tutorial behind each part
 tests/                  API, retrieval, chunking, attention, tools, queue
 ```
 
+## Skills demonstrated
+
+| Skill | Where to look |
+|---|---|
+| Retrieval-augmented generation: chunking, hybrid search, fusion, grounded prompts, citations, abstention | [`chunking.py`](src/pocketrag/chunking.py), [`retrieval.py`](src/pocketrag/retrieval.py), [`pipeline.py`](src/pocketrag/pipeline.py) |
+| LLM evaluation: retrieval metrics, LLM-as-judge, regression gate in CI | [`evaluate.py`](src/pocketrag/evaluate.py), [`eval/`](eval/), [`experiments/`](experiments/) |
+| Agents and tool use: a hand-written Model Context Protocol server, host and tool loop | [`mcp_server.py`](src/pocketrag/mcp_server.py), [`mcp_host.py`](src/pocketrag/mcp_host.py), [`tools.py`](src/pocketrag/tools.py) |
+| Explainability: token confidence and attribution, real attention weights via forward hooks | [`attribution.py`](src/pocketrag/attribution.py), [`attention.py`](src/pocketrag/attention.py) |
+| API design: FastAPI routers, streaming over SSE, health vs readiness, request tracing | [`api/`](src/pocketrag/api/), [`events.py`](src/pocketrag/events.py) |
+| Serving many users on one model: queueing, load testing, latency vs throughput | [`modelqueue.py`](src/pocketrag/modelqueue.py), [`loadtest.py`](src/pocketrag/loadtest.py) |
+| Data storage: SQLite schema, FTS5 BM25, content-hashed incremental indexing | [`store.py`](src/pocketrag/store.py), [`ingest.py`](src/pocketrag/ingest.py) |
+| Testing and CI/CD: pytest, ruff, shellcheck, Docker smoke test, image push to GHCR | [`tests/`](tests/), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| Docker and deployment: multi-stage non-root image, compose overlays, install over SSH | [`Dockerfile`](Dockerfile), [`compose.yml`](compose.yml), [`install.sh`](install.sh) |
+| Frontend without a framework: live pipeline diagram in plain HTML, CSS and JavaScript | [`static/`](src/pocketrag/static/) |
+| Technical writing: an eight-module tutorial and an experiment log | [`docs/modules/`](docs/modules/), [`experiments/`](experiments/) |
+
 ## Learn it step by step
 
 The project started as a follow-along lab. Each module builds one part and ends with
@@ -226,6 +282,7 @@ exercises:
 - MCP tools (calculator, clock, reminders, calendar), multi-user chat and the model queue
 - A built-in guide collection that explains every stage through the app's own RAG
 - Docker, CI and the guided installer, including remote install over SSH
+- An eval regression gate that fails CI when retrieval scores drop
 - A layout that works from a phone to a wide screen
 
 **Next**
@@ -233,8 +290,8 @@ exercises:
 - [ ] **Reranking.** Add a cross-encoder stage, and measure its nDCG lift against its latency.
 - [ ] **Agentic RAG.** Let the model decide when and what to search, and compare it with the
   fixed pipeline on the same eval set.
-- [ ] **Eval regression gate.** CI already runs the offline eval; make it fail when retrieval
-  scores drop.
+- [ ] **Prompt-injection guardrails.** Test with poisoned documents, measure the attack success
+  rate, and check each cited sentence against its passage.
 - [ ] **Observability.** Add OpenTelemetry traces and Prometheus metrics alongside the
   built-in trace.
 
