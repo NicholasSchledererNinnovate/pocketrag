@@ -4,6 +4,11 @@
   "level": "intermediate",
   "teaches": "Context budgets and what gets cut",
   "goal": "Shrink the context window until no passage fits, and see what the model does with nothing to read. Then give it room again and get a properly cited answer to the same question.",
+  "scenario": {
+    "who": "A customer-service chatbot",
+    "story": "Long conversations with pasted logs fill the model's window. The bot quietly drops the retrieved policy passages and starts answering from the chat history alone.",
+    "lesson": "Context budgets decide what the model actually sees. Teams set them on purpose (cut old turns before passages) and monitor what was cut, because cost and accuracy both depend on it."
+  },
   "why": "Everything the model knows about your question has to fit in its context window, with room left for the answer. When it doesn't fit, something is cut. Which part is cut (old turns or passages) changes how the answer fails.",
   "preset": {
     "view": "pipeline",

@@ -4,12 +4,22 @@
   "level": "intermediate",
   "teaches": "Why retrieval grounds the answer",
   "goal": "Switch the passages off and get the model to answer from its own memory. Then compare it with the grounded answer.",
+  "scenario": {
+    "who": "A healthcare information service",
+    "story": "A model answers a medication question fluently from its training data. It sounds right, but there is no source a pharmacist could check, and the guidance changed last year.",
+    "lesson": "Retrieval plus citations is what makes an answer auditable. In regulated work an answer nobody can trace back to a document is a liability, however good it sounds."
+  },
   "why": "Without passages, a model can still sound confident, but nothing on the page backs it up and it can't cite anything. This is how hallucinations get past people. Citations are what let a reader check the claim.",
   "preset": {
     "view": "pipeline",
     "collection": "fastapi-docs",
     "search": "hybrid",
-    "switches": {"context": false, "instructions": false, "generate": true, "tools": false},
+    "switches": {
+      "context": false,
+      "instructions": false,
+      "generate": true,
+      "tools": false
+    },
     "question": "How do I add CORS to a FastAPI app?"
   },
   "hints": [
@@ -18,6 +28,11 @@
     "Then use Reset in the banner, switch the passages back on, and ask again. Check each claim against its cited passage."
   ],
   "steps": [
-    {"text": "Get an answer with no passages and no citations.", "check": {"type": "ungrounded"}}
+    {
+      "text": "Get an answer with no passages and no citations.",
+      "check": {
+        "type": "ungrounded"
+      }
+    }
   ]
 }

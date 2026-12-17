@@ -154,6 +154,7 @@
           <h3>${esc(c.title)}</h3>
           <p class="note">${esc(c.teaches)}</p>
           <p>${esc(c.goal)}</p>
+          <p class="chscen"><b>In the real world:</b> ${esc(c.scenario.who)}. ${esc(c.scenario.story)}</p>
           <a class="btn ${isDone(c) ? '' : 'primary'}" href="#/challenge/${c.id}">${isDone(c) ? 'Try again' : stepsDone(c).size ? 'Continue' : 'Start'}</a>
         </li>`).join('')}</ol>
       <p class="note">Want to write one? Add a JSON file to <span class="mono">src/pocketrag/challenges/</span>: a goal, a preset, hints and a check per step.</p>`;
@@ -179,12 +180,14 @@
           <button class="btn" type="button" id="chLeave" title="Put your own settings back">Leave</button>
         </span>
       </div>
+      <details class="chscen"${sd.size || finished ? '' : ' open'}><summary><b>The scenario:</b> ${esc(c.scenario.who)}</summary>
+        <p>${esc(c.scenario.story)}</p></details>
       <p class="chgoal">${esc(c.goal)}</p>
       <ol class="chsteps">${c.steps.map((s, i) => `<li class="${sd.has(i) ? 'ok' : i === cur ? 'now' : ''}">${esc(s.text)}</li>`).join('')}</ol>
       ${cmpStep ? `<form class="row-f" id="chCmp"><input type="text" id="chCmpQ" style="flex:1" maxlength="2000" value="${esc(c.preset.question)}" aria-label="Question to test">
         <button class="btn primary" type="submit">Test both searches</button></form><div id="chCmpOut">${lastCompare ? cmpTable(lastCompare) : ''}</div>` : ''}
       ${verdict ? `<p class="chverdict ${verdict.ok ? 'ok' : 'no'}" role="status">${verdict.ok ? '✓ ' : 'Not yet. '}${esc(verdict.why)}</p>` : ''}
-      ${finished ? `<div class="chwin"><b>Challenge complete.</b> <span>${esc(c.why)}</span>
+      ${finished ? `<div class="chwin"><b>Challenge complete.</b> <span>${esc(c.scenario.lesson)}</span> <span class="note">${esc(c.why)}</span>
           ${next ? `<a class="btn primary" href="#/challenge/${next.id}">Next: ${esc(next.title)}</a>` : '<a class="btn" href="#/challenges">All challenges</a>'}</div>`
         : `<div class="chhints">${c.hints.slice(0, hintsShown).map((h, i) => `<p class="note"><b>Hint ${i + 1}.</b> ${esc(h)}</p>`).join('')}
           ${hintsShown < c.hints.length ? `<button class="btn" type="button" id="chHint">${hintsShown ? 'Another hint' : 'Show a hint'}</button>` : ''}

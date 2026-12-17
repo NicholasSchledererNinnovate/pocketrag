@@ -23,6 +23,7 @@ def test_every_challenge_file_is_valid_and_numbered_in_order():
     assert len(challenges) >= 6
     for c in challenges:
         assert c.preset.collection in {DEFAULT, GUIDE}
+        assert c.scenario.who and c.scenario.story and c.scenario.lesson
         for step in c.steps:
             if step.check.type == "tools":
                 assert step.check.names

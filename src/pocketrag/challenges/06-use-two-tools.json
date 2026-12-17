@@ -4,12 +4,22 @@
   "level": "advanced",
   "teaches": "Tool calling over MCP",
   "goal": "Phrase one question so the model calls both the calculator and the clock before it answers.",
+  "scenario": {
+    "who": "A finance operations assistant",
+    "story": "A manager asks \"how many days until quarter end, and what's 2.5% of this quarter's $184,300 budget?\" A language model guessing dates and arithmetic gets one of them wrong now and then.",
+    "lesson": "Tool calling hands exact work (time, maths, lookups in live systems) to code. MCP is the standard way to plug those tools in, so the same assistant can reach a calculator today and an ERP system tomorrow."
+  },
   "why": "With tools, the model decides what to call and with which arguments. The app only runs what it asks for. Getting two tools in one question shows how much the wording steers that decision.",
   "preset": {
     "view": "pipeline",
     "collection": "pocketrag-guide",
     "search": "hybrid",
-    "switches": {"context": true, "instructions": true, "generate": true, "tools": true},
+    "switches": {
+      "context": true,
+      "instructions": true,
+      "generate": true,
+      "tools": true
+    },
     "question": "What time is it, and what is 17% of 2,340?"
   },
   "hints": [
@@ -18,6 +28,15 @@
     "Open the Tools row in the Pipeline to see every round: what the model wanted, the arguments, and the result."
   ],
   "steps": [
-    {"text": "One question calls both calculator and get_time.", "check": {"type": "tools", "names": ["calculator", "get_time"]}}
+    {
+      "text": "One question calls both calculator and get_time.",
+      "check": {
+        "type": "tools",
+        "names": [
+          "calculator",
+          "get_time"
+        ]
+      }
+    }
   ]
 }

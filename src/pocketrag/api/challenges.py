@@ -56,12 +56,21 @@ class Preset(BaseModel):
     question: str = ""
 
 
+class Scenario(BaseModel):
+    """Where this matters at work: who hits the problem, what happens, what the technique buys."""
+
+    who: str
+    story: str
+    lesson: str
+
+
 class Challenge(BaseModel):
     id: int = Field(ge=1)
     title: str
     level: Literal["starter", "intermediate", "advanced"]
     teaches: str
     goal: str
+    scenario: Scenario
     why: str
     preset: Preset
     hints: list[str] = Field(min_length=1)
