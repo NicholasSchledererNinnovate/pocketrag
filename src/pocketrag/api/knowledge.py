@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
+from ..kb import MAX_UPLOAD
 from .schemas import CollectionCreate, IngestRequest
 from .state import AppState
 
@@ -66,7 +67,15 @@ def router(st: AppState) -> APIRouter:
 
     @r.post("/kb/{slug}/files", status_code=201)
     async def upload(slug: str, name: str, request: Request) -> dict:
-        data = await request.body()
+        # Read in pieces and stop at the limit, so a huge upload never sits in memory whole.
+        if int(request.headers.get("content-length") or 0) > MAX_UPLOAD:
+            raise HTTPException(413, "The file is larger than 10 MB.")
+        buf = bytearray()
+        async for piece in request.stream():
+            buf += piece
+            if len(buf) > MAX_UPLOAD:
+                raise HTTPException(413, "The file is larger than 10 MB.")
+        data = bytes(buf)
         saved = await run_in_threadpool(call, kb.save, slug, name, data)
         report = await run_in_threadpool(st.index_collection, slug)
         return {"saved": saved, "index": report}

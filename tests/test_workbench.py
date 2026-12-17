@@ -55,6 +55,21 @@ def test_bundled_collection_is_read_only_and_types_are_checked(retriever, tmp_pa
     assert c.post("/ask", json={"question": "q", "collection": "nope"}).status_code == 404
 
 
+def test_oversized_upload_is_refused_without_buffering_it(retriever, tmp_path):
+    from pocketrag.kb import MAX_UPLOAD
+
+    c = client(retriever, tmp_path)
+    c.post("/kb", json={"name": "Notes"})
+
+    def chunks():  # no content-length, so the server has to count as it reads
+        for _ in range(MAX_UPLOAD // 65536 + 2):
+            yield b"x" * 65536
+
+    r = c.post("/kb/notes/files", params={"name": "big.md"}, content=chunks())
+    assert r.status_code == 413
+    assert c.get("/kb/notes/files").json()["items"] == []
+
+
 # -- context window --------------------------------------------------------------------
 def _hits(n):
     return [Hit(Chunk(f"f{i}.md", 0, f"Section {i}", "word " * 200), 1.0) for i in range(1, n + 1)]
