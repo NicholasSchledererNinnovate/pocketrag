@@ -15,7 +15,14 @@ from rich.table import Table
 
 from .config import Settings
 from .embeddings import Embedder, build_embedder
-from .evaluate import eval_answers, eval_retrieval, load_questions, retrieval_table, save
+from .evaluate import (
+    check_gate,
+    eval_answers,
+    eval_retrieval,
+    load_questions,
+    retrieval_table,
+    save,
+)
 from .ingest import ingest as run_ingest
 from .llm import OllamaChat
 from .pipeline import RAG
@@ -135,6 +142,9 @@ def evaluate(
     out: Annotated[Path, typer.Option(help="Where to write results")] = Path("results"),
     db: DbOpt = None,
     embedder: EmbedOpt = DEFAULT_EMBEDDER,
+    gate: Annotated[
+        Path | None, typer.Option(help="Fail if scores drop below this file's floors")
+    ] = None,
 ) -> None:
     """Compare keyword, dense and hybrid retrieval; optionally grade generated answers."""
     s, _, retriever = _parts(db, embedder)
@@ -154,6 +164,11 @@ def evaluate(
     }
     if answers:
         llm = OllamaChat(s.chat_model, s.ollama_url, s.num_ctx)
+        if not judge_model or judge_model == s.chat_model:
+            console.print(
+                "[yellow]The judge is the model being graded, so its scores lean generous. "
+                "Pass --judge-model with a stronger model for a fairer grade.[/]"
+            )
         judge_llm = OllamaChat(judge_model, s.ollama_url, s.num_ctx) if judge_model else llm
         report = eval_answers(RAG(retriever, llm, k, Mode.hybrid), qs, judge_llm)
         payload["answers"] = {
@@ -166,6 +181,13 @@ def evaluate(
     save(out / f"eval_{tag}.json", payload)
     (out / f"retrieval_{tag}.md").write_text(table + "\n")
     console.print(f"[dim]Saved to {out}/[/]")
+    if gate:
+        failures = check_gate(scores, json.loads(gate.read_text()))
+        if failures:
+            for line in failures:
+                console.print(f"[red]Gate failed:[/] {line}")
+            raise typer.Exit(1)
+        console.print(f"[green]Gate passed[/] ({gate})")
 
 
 @app.command()

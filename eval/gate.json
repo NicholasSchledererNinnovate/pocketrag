@@ -1,0 +1,9 @@
+{
+  "about": "CI fails if offline retrieval (hash embedder, k=5) drops below these floors. Baseline on 2026-12-17: keyword MRR 0.783 nDCG 0.810, hybrid MRR 0.782 nDCG 0.815. Raise the floors when a change improves them.",
+  "embedder": "hash",
+  "k": 5,
+  "min": {
+    "keyword": {"hit": 0.9, "mrr": 0.76, "ndcg": 0.79},
+    "hybrid": {"hit": 0.9, "mrr": 0.76, "ndcg": 0.79}
+  }
+}
