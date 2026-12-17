@@ -52,3 +52,22 @@ so the process survives when you disconnect.
 1. From a second machine, deploy with `./lab remote`, run `./lab smoke` through the tunnel.
 2. Reboot the Mac. What comes back by itself, and what doesn't? Fix what doesn't
    (`restart: unless-stopped` covers the containers; Docker Desktop must start at login).
+
+## 4. Live-reload development on the server
+
+For a server you develop on, run the API straight from the source folder so changes go live
+without rebuilding the image:
+
+```bash
+# on the server, once: make plain `docker compose` include the dev overlay
+echo "COMPOSE_FILE=compose.yml:compose.dev.yml" >> .env
+docker compose up -d
+
+# make the server's checkout accept pushes into its working tree, once
+git config receive.denyCurrentBranch updateInstead
+```
+
+Then from your laptop: `git remote add server you@mac:pocketrag` and `git push server`.
+The push updates the files on the server, and uvicorn restarts the API within about a second.
+Rebuild (`docker compose up -d --build`) only when `pyproject.toml` changes, and re-index
+(`docker compose run --rm ingest`) when the documents change.

@@ -6,7 +6,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
+# Settings come from .env (written by install.sh, or copied from .env.example); variables
+# already set in the shell win.
+if [ -f .env ]; then
+  while IFS='=' read -r key value; do
+    case "$key" in ''|\#*) continue ;; esac
+    [ -n "${!key+x}" ] || export "$key=$value"
+  done < .env
+fi
+
 VENV="$ROOT/.venv"
+PYTHON="${PYTHON:-python3}"   # the interpreter that builds .venv (install.sh passes the one it found)
 CHAT_MODEL="${POCKETRAG_CHAT_MODEL:-qwen3:4b-instruct-2507-q4_K_M}"
 EMBED_MODEL="${POCKETRAG_EMBED_MODEL:-nomic-embed-text}"
 OLLAMA_URL="${POCKETRAG_OLLAMA_URL:-http://localhost:11434}"
@@ -37,11 +47,11 @@ need_ollama() {
 
 cmd_doctor() {
   bold "Checking prerequisites"
-  if have python3; then
-    v=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
-    if python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then ok "python $v"
-    else fail "python $v (need 3.10+; brew install python@3.12)"; fi
-  else fail "python3 missing"; fi
+  if have "$PYTHON"; then
+    v=$("$PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+    if "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then ok "python $v"
+    else fail "python $v (need 3.11+; brew install python@3.12, or set PYTHON=python3.12)"; fi
+  else fail "$PYTHON missing"; fi
   if have ollama; then ok "ollama $(ollama --version 2>/dev/null | awk '{print $NF}')"
   else warn "ollama not installed (needed for native mode): https://ollama.com/download"; fi
   if ollama_up; then ok "ollama server reachable at $OLLAMA_URL"
@@ -62,7 +72,9 @@ cmd_doctor() {
 
 cmd_setup() {
   bold "Creating virtualenv and installing pocketrag"
-  [ -d "$VENV" ] || python3 -m venv "$VENV"
+  "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null \
+    || die "pocketrag needs Python 3.11+ ($PYTHON is older or missing). Try PYTHON=python3.12 ./lab setup"
+  [ -d "$VENV" ] || "$PYTHON" -m venv "$VENV"
   "$VENV/bin/pip" install -q --upgrade pip
   "$VENV/bin/pip" install -q -e '.[dev,server,pdf]'
   ok "installed"
@@ -90,7 +102,11 @@ cmd_up() {
       docker compose up -d --build
       wait_ready ;;
     docker-ollama)
-      docker compose -f compose.yml -f compose.ollama.yml up -d --build
+      # install.sh may have set COMPOSE_FILE (adding the NVIDIA overlay); respect it.
+      case "${COMPOSE_FILE:-}" in
+        *compose.ollama.yml*) docker compose up -d --build ;;
+        *) docker compose -f compose.yml -f compose.ollama.yml up -d --build ;;
+      esac
       wait_ready ;;
     *) die "Unknown mode '$mode'. Use: native | docker | docker-ollama" ;;
   esac
@@ -114,12 +130,12 @@ cmd_down() {
 cmd_smoke() {
   bold "Smoke test against $API_URL"
   curl -fsS "$API_URL/health" >/dev/null && ok "/health" || die "/health failed"
-  curl -fsS "$API_URL/search?q=CORS%20allowed%20origins&k=1" | grep -q cors.md \
-    && ok "/search finds cors.md" || die "/search did not return cors.md"
+  found=$(curl -fsS "$API_URL/search?q=CORS%20allowed%20origins&k=1") || die "/search failed"
+  grep -q cors.md <<<"$found" && ok "/search finds cors.md" || die "/search did not return cors.md"
   if curl -fsS "$API_URL/ready" >/dev/null 2>&1; then
-    curl -fsS -X POST "$API_URL/ask" -H 'content-type: application/json' \
-      -d '{"question":"How do I return a 404 error?"}' | grep -q '"answer"' \
-      && ok "/ask answered" || die "/ask failed"
+    answer=$(curl -fsS -X POST "$API_URL/ask" -H 'content-type: application/json' \
+      -d '{"question":"How do I return a 404 error?"}') || die "/ask failed"
+    grep -q '"answer"' <<<"$answer" && ok "/ask answered" || die "/ask failed"
   else
     warn "/ready is 503 (no model reachable): skipped /ask"
   fi

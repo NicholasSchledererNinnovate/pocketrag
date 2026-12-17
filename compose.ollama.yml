@@ -1,6 +1,6 @@
 # Overlay: run Ollama in a container and pull the models before indexing.
-# Use on Linux servers. Uncomment the GPU block on a machine with an NVIDIA GPU and the
-# NVIDIA Container Toolkit installed.
+# Use on Linux servers. On a machine with an NVIDIA GPU (and the NVIDIA Container Toolkit),
+# add compose.gpu.yml as well: docker compose -f compose.yml -f compose.ollama.yml -f compose.gpu.yml
 
 services:
   ollama:
@@ -13,10 +13,6 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
 
   models:
     image: ollama/ollama:latest

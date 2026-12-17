@@ -9,19 +9,26 @@
 #   docker compose -f compose.yml -f compose.ollama.yml up -d
 
 x-app: &app
-  build: .
+  build:
+    context: .
+    args:
+      WITH_ATTENTION: ${WITH_ATTENTION:-1}
   image: ghcr.io/${GITHUB_OWNER:-local}/pocketrag:${TAG:-latest}
   env_file:
     - path: .env
       required: false
   environment:
     POCKETRAG_DB: /index/pocketrag.db
+    POCKETRAG_DOCS: /docs
     POCKETRAG_OLLAMA_URL: ${POCKETRAG_OLLAMA_URL:-http://host.docker.internal:11434}
     POCKETRAG_EMBEDDER: ${POCKETRAG_EMBEDDER:-ollama}
+    POCKETRAG_ATTENTION: ${POCKETRAG_ATTENTION:-1}
+    POCKETRAG_TZ: ${POCKETRAG_TZ:-UTC}   # reminders and the calendar use this time zone
   extra_hosts:
     - "host.docker.internal:host-gateway"   # makes the name work on Linux too
   volumes:
     - index:/index
+    - models:/models   # the attention model's weights, downloaded once
     - ${DOCS_DIR:-./data/fastapi-docs}:/docs:ro
 
 services:
@@ -43,3 +50,4 @@ services:
 
 volumes:
   index:
+  models:

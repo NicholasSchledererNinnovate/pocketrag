@@ -5,7 +5,7 @@ from pocketrag.chunking import Chunk
 from pocketrag.embeddings import HashEmbedder
 from pocketrag.ingest import ingest
 from pocketrag.retrieval import Mode, reciprocal_rank_fusion
-from pocketrag.store import Hit, VectorStore, fts_query
+from pocketrag.store import Hit, VectorStore, fts_query, porter_stems
 
 
 @pytest.mark.parametrize("mode", list(Mode))
@@ -53,3 +53,10 @@ def test_rrf_rewards_agreement_between_lists():
     assert order[:2] == ["b", "a"] or order[:2] == ["a", "b"]
     assert set(order) == {"a", "b", "c", "d"}
     assert fused[0].score == pytest.approx(1 / 61 + 1 / 62)
+
+
+def test_porter_stems_match_the_index_tokenizer():
+    stems = porter_stems("Reading cookies in response_model_exclude_unset?")
+    assert stems["cookies"] == "cooki" and stems["reading"] == "read"
+    assert stems["response_model_exclude_unset"] == "respons model exclud unset"
+    assert "?" not in stems and porter_stems("?!") == {}

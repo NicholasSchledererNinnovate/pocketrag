@@ -3,7 +3,7 @@ name = "pocketrag"
 version = "0.1.0"
 description = "A fully local RAG system (Ollama + SQLite) with hybrid search, cited answers and a retrieval eval harness. Runs on a 16 GB Mac."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
   "httpx>=0.27",
@@ -14,6 +14,8 @@ dependencies = [
 
 [project.optional-dependencies]
 pdf = ["pypdf>=4.0"]
+# Real attention from a small open model (the lab's attention heat map). Large: ~1 GB.
+attention = ["torch>=2.4", "transformers>=4.51"]
 server = ["fastapi>=0.115", "uvicorn[standard]>=0.30"]
 dev = ["pytest>=8.0", "ruff>=0.6", "fastapi>=0.115", "uvicorn>=0.30"]
 
@@ -35,4 +37,12 @@ line-length = 100
 src = ["src"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, simplify, comprehensions, ruff, pie,
+# return, pylint and naming.
+select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RUF", "PIE", "RET", "PL", "N"]
+ignore = [
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917",  # size limits: judged in review
+  "PLR2004",  # magic values: thresholds read better inline, next to their comment
+  "PLC0415",  # imports inside functions: used on purpose for optional dependencies
+  "N818",     # QueueFull reads better than QueueFullError at the call sites
+]

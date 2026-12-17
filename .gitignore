@@ -6,3 +6,5 @@ results/
 .pytest_cache/
 .ruff_cache/
 .env
+kb/
+.env.bak
