@@ -34,11 +34,22 @@ def format_context(hits: list[Hit]) -> str:
     return "\n\n".join(blocks)
 
 
-def build_messages(question: str, hits: list[Hit]) -> list[dict]:
-    return [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Context:\n\n{format_context(hits)}\n\nQuestion: {question}"},
-    ]
+def build_messages(
+    question: str,
+    hits: list[Hit],
+    instructions: bool = True,
+    context: bool = True,
+    history: list[dict] | None = None,
+) -> list[dict]:
+    """The prompt. `instructions` and `context` exist so the lab can switch each part off.
+
+    `history` is the earlier conversation (alternating user / assistant messages). It sits
+    between the instructions and the new question, so the model can resolve "it" and "that".
+    """
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] if instructions else []
+    messages += [{"role": m["role"], "content": m["content"]} for m in history or []]
+    user = f"Context:\n\n{format_context(hits)}\n\nQuestion: {question}" if context else question
+    return [*messages, {"role": "user", "content": user}]
 
 
 def cited_indices(answer: str, n_hits: int) -> list[int]:

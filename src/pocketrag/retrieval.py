@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 from .embeddings import Embedder
 from .store import Hit, VectorStore
 
 
-class Mode(str, Enum):
+class Mode(StrEnum):
     keyword = "keyword"
     dense = "dense"
     hybrid = "hybrid"

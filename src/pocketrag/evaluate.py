@@ -212,3 +212,25 @@ def retrieval_table(results: list[RetrievalScores]) -> str:
 def save(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, default=asdict))
+
+
+def check_gate(results: list[RetrievalScores], gate: dict) -> list[str]:
+    """Compare scores with the floors in a gate file; return one line per failure.
+
+    The gate maps a retrieval mode to its minimum metrics, for example
+    ``{"min": {"hybrid": {"mrr": 0.75, "ndcg": 0.78}}}``. An empty list means it passed.
+    """
+    by_mode = {r.mode: r for r in results}
+    failures = []
+    for mode, floors in gate.get("min", {}).items():
+        scores = by_mode.get(mode)
+        if scores is None:
+            failures.append(f"{mode}: no results for this mode")
+            continue
+        for metric, floor in floors.items():
+            value = getattr(scores, metric, None)
+            if value is None:
+                failures.append(f"{mode}: unknown metric {metric!r}")
+            elif value < floor:
+                failures.append(f"{mode} {metric} {value:.3f} is below the floor {floor:.3f}")
+    return failures

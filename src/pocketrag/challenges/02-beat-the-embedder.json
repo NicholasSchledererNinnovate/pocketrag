@@ -1,0 +1,32 @@
+{
+  "id": 2,
+  "title": "Beat the embedder",
+  "level": "starter",
+  "teaches": "Keyword search (BM25) vs vector search",
+  "goal": "Find a question where keyword search puts the right page first, but vector search doesn't have that page anywhere in its top 5.",
+  "scenario": {
+    "who": "A support engineer",
+    "story": "A customer pastes the error code ERR_TLS_CERT_ALTNAME_INVALID. The runbook page that fixes it shares almost no meaning-words with the question, only that exact code.",
+    "lesson": "Keyword search (BM25) finds exact IDs, error codes, SKUs and function names that embeddings blur together. That's why support and code-search tools keep it."
+  },
+  "why": "Embeddings capture meaning, so they blur rare exact names into similar-looking ones. BM25 rewards exact, rare words. This is the reason hybrid search exists: each kind of search rescues the other's misses.",
+  "preset": {
+    "view": "rag",
+    "collection": "fastapi-docs",
+    "search": "keyword",
+    "question": "What does response_model_exclude_unset do?"
+  },
+  "hints": [
+    "Use the exact name of a function, parameter or class from the docs, like a word with underscores in it.",
+    "Short questions work best. Every extra plain word gives vector search more meaning to match on.",
+    "Use the box in the banner: it runs both searches on your question and shows each one's top 5."
+  ],
+  "steps": [
+    {
+      "text": "Keyword search's #1 page is missing from vector search's top 5.",
+      "check": {
+        "type": "keyword_only"
+      }
+    }
+  ]
+}

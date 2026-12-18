@@ -1,0 +1,38 @@
+{
+  "id": 1,
+  "title": "Make it say \"I don't know\"",
+  "level": "starter",
+  "teaches": "Grounding and abstention",
+  "goal": "Ask a question the FastAPI docs can't answer, and get the model to admit it instead of making something up.",
+  "scenario": {
+    "who": "An HR team",
+    "story": "Staff ask an internal policy bot about parental leave. The policy PDF says nothing about a new state scheme, so a made-up answer could cost someone real money.",
+    "lesson": "Abstention turns \"the documents don't say\" into a safe answer that sends people to a human, instead of a confident guess."
+  },
+  "why": "A RAG system is only trustworthy if it knows the edge of its documents. The instructions tell the model to say \"I don't know based on the provided documents\" when the passages don't cover the question. The eval set has 4 questions like this to measure it.",
+  "preset": {
+    "view": "pipeline",
+    "collection": "fastapi-docs",
+    "search": "hybrid",
+    "switches": {
+      "context": true,
+      "instructions": true,
+      "generate": true,
+      "tools": false
+    },
+    "question": "How do I deploy a FastAPI app to AWS Lambda?"
+  },
+  "hints": [
+    "The docs are about FastAPI itself. Ask about something next to it, not in it: a cloud provider, a different framework, or something not about software at all.",
+    "Open row 8, Final prompt, and read the instructions the model gets. Find the sentence it has to say.",
+    "If it answers anyway, look at the passages it was given. Did a passage partly match, so the model thought it could answer?"
+  ],
+  "steps": [
+    {
+      "text": "Get an answer that says it doesn't know.",
+      "check": {
+        "type": "abstain"
+      }
+    }
+  ]
+}

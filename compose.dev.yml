@@ -1,0 +1,28 @@
+# Overlay: live-reload development mode. The API runs the code straight from ./src on the
+# host (mounted read-only) and restarts itself within a second or two of any file change.
+# No image rebuild needed for Python, HTML or CSS edits.
+#
+#   docker compose -f compose.yml -f compose.dev.yml up -d
+#
+# A changed dependency in pyproject.toml still needs a rebuild (add --build).
+# Changed documents still need re-indexing: docker compose run --rm ingest
+
+services:
+  api:
+    command:
+      - uvicorn
+      - pocketrag.server:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=/app/src
+      # Open live-event streams (the diagram page) would otherwise hold a reload forever.
+      - --timeout-graceful-shutdown=2
+    environment:
+      # The mounted source wins over the copy installed in the image.
+      PYTHONPATH: /app/src
+      # File-change events don't always cross into the Docker VM on macOS; polling always works.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./src:/app/src:ro
