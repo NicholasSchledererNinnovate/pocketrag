@@ -68,6 +68,11 @@ python -m pocketrag.ragsql run --no-llm --embedder hash --db hash.db
 ```
 
 ## Results
+
+> **Status: not run yet with real models.** The design, question sets and harness are in
+> place and tested; the full run (`./lab ragsql`, about 1.5 h) still has to happen on the Mac.
+> Only the offline retrieval check below has numbers.
+
 ### Offline retrieval check (hash embedder, not a real model; CI container)
 | retriever | semantic: hit@5 | exact: hit@5 |
 |---|---|---|

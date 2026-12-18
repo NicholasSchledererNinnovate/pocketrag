@@ -130,12 +130,13 @@ def run_select(db_path: str, sql: str, max_rows: int = MAX_ROWS) -> tuple[list[s
         rows = []
         for row in cur.fetchmany(max_rows):
             cells = []
-            for v in row:
-                if isinstance(v, bytes):
-                    v = "<binary>"
-                elif isinstance(v, str) and len(v) > MAX_CELL:
-                    v = v[:MAX_CELL] + "…"
-                cells.append(v)
+            for raw in row:
+                cell = raw
+                if isinstance(raw, bytes):
+                    cell = "<binary>"
+                elif isinstance(raw, str) and len(raw) > MAX_CELL:
+                    cell = raw[:MAX_CELL] + "…"
+                cells.append(cell)
             rows.append(cells)
         return cols, rows
     finally:
@@ -307,7 +308,7 @@ def run_arm(
             start = time.perf_counter()
             try:
                 res = arm.answer(question)
-            except Exception as e:  # noqa: BLE001 - one bad question must not stop the run
+            except Exception as e:  # one bad question must not stop the run
                 res = Result(NO_ANSWER, [], 0, error=f"{type(e).__name__}: {e}")
             took = time.perf_counter() - start
             secs.append(took)
@@ -344,7 +345,7 @@ def run_arm(
 
 
 def _fmt(x: float | None) -> str:
-    return "–" if x is None else f"{x:.2f}"
+    return "-" if x is None else f"{x:.2f}"
 
 
 def results_table(summaries: list[ArmSummary]) -> str:
