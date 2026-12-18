@@ -143,6 +143,11 @@ cmd_smoke() {
 
 cmd_eval() { need_venv; need_ollama; rag ingest data/fastapi-docs; rag eval "$@"; }
 
+cmd_ragsql() {
+  # Experiment 003: vector RAG vs SQL. Extra args go to: python -m pocketrag.ragsql run
+  need_venv; need_ollama; rag ingest data/fastapi-docs; py -m pocketrag.ragsql run "$@"
+}
+
 cmd_load() {
   need_venv
   target="${1:-ollama}"; shift || true
@@ -198,6 +203,7 @@ Usage: ./lab <command>
   down [-v]              stop the Docker stack
   smoke                  hit /health, /search and /ask
   eval [--answers]       retrieval (and answer) evaluation
+  ragsql [--limit N]      experiment 003: vector RAG vs SQL (about 1.5 h for the full run)
   load [ollama|api] ...  concurrency load test, e.g. ./lab load ollama --levels 1,2,4,8
   remote user@host [up|down|ps|logs]
                          run the Docker stack on another machine over SSH
@@ -207,6 +213,6 @@ USAGE
 
 c="${1:-help}"; shift || true
 case "$c" in
-  doctor|setup|up|down|smoke|eval|load|remote|demo|test|help) "cmd_$c" "$@" ;;
+  doctor|setup|up|down|smoke|eval|ragsql|load|remote|demo|test|help) "cmd_$c" "$@" ;;
   *) cmd_help; exit 1 ;;
 esac
