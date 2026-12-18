@@ -1,6 +1,6 @@
 [project]
 name = "pocketrag"
-version = "0.1.0"
+version = "1.0.0"
 description = "A fully local RAG system (Ollama + SQLite) with hybrid search, cited answers and a retrieval eval harness. Runs on a 16 GB Mac."
 readme = "README.md"
 requires-python = ">=3.11"
