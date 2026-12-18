@@ -414,3 +414,37 @@ button.phead[aria-expanded="true"] svg{transform:rotate(180deg)}
 }/* cards sit above the wires, so a wire never runs across a card's text */
 .sgrid .node.g{z-index:2}
 .chatbar{flex-wrap:wrap;row-gap:6px}.chatbar button,.chatbar #ctxmini{white-space:nowrap}
+
+/* ---- challenges -------------------------------------------------------------------- */
+.chlist{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.chlist li{display:flex;flex-direction:column;gap:6px}
+.chlist li p{margin:0}
+.chlist li .btn{align-self:flex-start;margin-top:auto;text-decoration:none}
+.chbar{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--hair-2);
+  box-shadow:0 6px 18px -14px rgba(34,38,46,.35);padding:12px clamp(16px,3vw,44px) 12px;display:grid;gap:8px;max-height:50vh;overflow:auto}
+.chhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.chhead b{font-size:15px;font-weight:600}
+.chbtns{margin-left:auto;display:flex;gap:6px}
+.chgoal{margin:0;max-width:90ch}
+.chsteps{margin:0;padding-left:20px;font-size:13px;color:var(--muted)}
+.chsteps li.now{color:var(--ink)}
+.chsteps li.ok{color:var(--idx-ink)}
+.chsteps li.ok::marker{content:"✓  "}
+.chbar input[type=text]{font:inherit;font-size:13px;color:var(--ink);background:var(--paper);border:1px solid var(--hair-2);border-radius:8px;padding:6px 9px;min-width:0}
+.chverdict{margin:0;font-size:13px;padding:7px 10px;border-radius:8px}
+.chverdict.ok{background:var(--idx-tint);color:var(--idx-ink)}
+.chverdict.no{background:var(--mdl-tint);color:var(--mdl-ink)}
+.chhints{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.chhints p{margin:0;max-width:90ch}
+.chwin{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:13px;max-width:90ch}
+.chwin .btn{text-decoration:none}
+.chcmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:12px}
+.chcmp h4{margin:0 0 4px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:400}
+.chcmp ol{margin:0;padding-left:18px}
+.in-challenge .view[data-view="pipeline"]{padding-top:8px}
+@media (max-width:760px){.chbar{position:static;max-height:none}.chbtns{margin-left:0}.chcmp{gap:8px}}
+.chbar[hidden]{display:none}
+.chscen{margin:0;font-size:12.5px;color:var(--ink);background:var(--app-tint);border-radius:8px;padding:7px 10px;max-width:90ch}
+.chscen summary{cursor:pointer}
+.chscen p{margin:4px 0 0}
+.chlist .chscen{background:var(--app-tint)}

@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
-from .api import answers, knowledge, load, middleware, search, system, tools
+from .api import answers, challenges, knowledge, load, middleware, search, system, tools
 from .api.state import AppState
 from .api.system import STATIC
 from .config import Settings
@@ -46,7 +46,7 @@ def create_app(
     app.state.queue = st.queue
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     middleware.install(app, st.bus)
-    for area in (system, search, answers, knowledge, load, tools):
+    for area in (system, search, answers, knowledge, load, tools, challenges):
         app.include_router(area.router(st))
     if s.seed_guide:
         st.seed_guide()

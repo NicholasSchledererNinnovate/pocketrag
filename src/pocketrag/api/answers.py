@@ -75,7 +75,7 @@ def router(st: AppState) -> APIRouter:
             strategy=req.strategy,
             context=sw.context,
         )
-        bus.publish("context", "plan", collection=req.collection, **fit.report())
+        bus.publish("context", "plan", rid=rid, collection=req.collection, **fit.report())
         hits = fit.hits
         sources = [source(i, h) for i, h in enumerate(hits, 1)]
         messages = build_messages(req.question, hits, sw.instructions, sw.context, fit.history)

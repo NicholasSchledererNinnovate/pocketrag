@@ -1,0 +1,32 @@
+{
+  "id": 3,
+  "title": "Settle an argument",
+  "level": "intermediate",
+  "teaches": "Reciprocal Rank Fusion",
+  "goal": "Find a question where keyword and vector search each pick a different page as #1, then see which one hybrid search sides with, and why.",
+  "scenario": {
+    "who": "A legal research tool",
+    "story": "A lawyer asks about \"unfair dismissal after a restructure\". Keyword search favours the page that repeats \"restructure\", vector search favours the page about the same idea in other words.",
+    "lesson": "Hybrid search with Reciprocal Rank Fusion settles that without tuning weights, so one ranking serves both the person who knows the jargon and the one who doesn't."
+  },
+  "why": "Fusion only sees ranks, not scores. A page that both searches rank fairly high can beat a page that only one search loves. Seeing a real disagreement is the fastest way to understand 1/(60 + rank).",
+  "preset": {
+    "view": "rag",
+    "collection": "fastapi-docs",
+    "search": "hybrid",
+    "question": "How do I send a file back to the user?"
+  },
+  "hints": [
+    "Mix plain language with one exact name, for example a question about errors that also names HTTPException.",
+    "Questions about a topic that appears on several pages (files, errors, security) are more likely to split the two searches.",
+    "When it passes, open the Pipeline's row 7, Fusion: the table adds 1/(60 + rank) from each list. Work out the winner's score yourself."
+  ],
+  "steps": [
+    {
+      "text": "Keyword and vector search disagree on the #1 page.",
+      "check": {
+        "type": "searches_disagree"
+      }
+    }
+  ]
+}

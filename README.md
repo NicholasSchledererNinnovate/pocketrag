@@ -27,7 +27,7 @@ the models, and one SQLite file holds the whole index.
 | hybrid (RRF) | **1.000** | 0.855 | 0.893 | 29 ms |
 
 Answers arrive in about 12 s on the M1 with `qwen3:4b-instruct` (over a minute with the
-thinking build of `qwen3:4b`). 77 tests, ruff, shellcheck and an eval regression gate run on
+thinking build of `qwen3:4b`). 81 tests, ruff, shellcheck and an eval regression gate run on
 every pull request.
 
 <p align="center">
@@ -86,6 +86,7 @@ No models yet? `./lab demo` runs the whole web UI against a stand-in model serve
 | **Let the model use tools** | A real Model Context Protocol server provides a calculator, a clock, reminders, a calendar and your own tools. The model decides when to call them, and the Tools view shows every round. Ask *"remind me to call Sam tomorrow at 9am"*. |
 | **Bring your own documents** | Create a collection, then drop Markdown, text or PDF files on it. Indexing is incremental and content-hashed, so only changed files are re-embedded. |
 | **Share one model** | Several people can chat at once, each with their own memory, behind a first-come, first-served model queue. A load tester measures throughput against latency. |
+| **Learn by doing** | Six built-in challenges, each tied to a real-world scenario (an HR policy bot, a support runbook, a legal search tool, ...), from "make it say I don't know" to "make it use two tools". Each one sets the lab up (knowledge base, search type, switches, context budget), gives hints on request, and checks the result itself from the live event stream. Add your own as a JSON file in `src/pocketrag/challenges/`. |
 | **Measure quality** | An evaluation harness scores retrieval (hit@k, recall@k, MRR, nDCG) and answers (abstention, citations, an LLM judge for faithfulness). |
 
 | How hybrid ranks a passage: vector and keyword side by side, then the fused table | Attention for one answer word, coloured by prompt part |
@@ -97,7 +98,9 @@ No models yet? `./lab demo` runs the whole web UI against a stand-in model serve
 | ![The Search types tab: three ranked lists for the same question](docs/images/search-compare.png) | ![The tools stage: the model asks for the calculator and the clock, the app runs them, and the answer uses the results](docs/images/tools.png) |
 
 <details>
-<summary>More screenshots: sources ranked by use, and the phone layout</summary>
+<summary>More screenshots: challenges, sources ranked by use, and the phone layout</summary>
+
+![Challenges: six preset exercises, each with its level, what it teaches and a Start button](docs/images/challenges.png)
 
 ![Context panel: passages ranked by how much the answer used them, with lines to the words each one supplied](docs/images/sources.png)
 
@@ -201,7 +204,7 @@ hurts retrieval can't be merged without someone noticing. Each run is written up
 ```bash
 ./lab setup            # venv + editable install + models
 ./lab up               # index the docs, start the API and web UI
-./lab test             # ruff + 77 tests, no network or models needed
+./lab test             # ruff + 81 tests, no network or models needed
 ruff check src tests && ruff format --check src tests
 ```
 
@@ -230,6 +233,7 @@ src/pocketrag/
   tools.py, mcp_*.py    MCP server, host and the model's tool loop
   planner.py            reminders and calendar tools (natural times, one JSON file)
   guide/                the starter knowledge base: the project explained, step by step
+  challenges/           preset exercises the web app sets up and checks (one JSON file each)
   events.py             event bus behind the live diagram
   modelqueue.py         first-come, first-served model queue
   evaluate.py           retrieval + answer metrics, LLM-as-judge
@@ -259,7 +263,7 @@ tests/                  API, retrieval, chunking, attention, tools, queue
 ## Learn it step by step
 
 The project started as a follow-along lab. Each module builds one part and ends with
-exercises:
+exercises. For hands-on practice inside the app, open **Challenges** in the sidebar.
 
 | # | Module | You learn |
 |---|---|---|
